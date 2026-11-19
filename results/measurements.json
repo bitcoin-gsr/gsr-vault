@@ -1,0 +1,648 @@
+{
+ "node": "jmoik/bitcoin gsr @ ad6c16f",
+ "delay": 144,
+ "cooldown": 6,
+ "max_fee": 100000,
+ "measurements": [
+  {
+   "construction": "GSR fixed template",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR fixed template",
+   "step": "trigger",
+   "shape": "2/2",
+   "weight": 859,
+   "vsize": 215,
+   "varops": 21840,
+   "budget": 5790000,
+   "varops_inputs": [
+    21840,
+    0
+   ],
+   "budget_share": 0.0037720207253886012
+  },
+  {
+   "construction": "GSR fixed template",
+   "step": "hot",
+   "shape": "2/1",
+   "weight": 779,
+   "vsize": 195,
+   "varops": 510138,
+   "budget": 4990000,
+   "varops_inputs": [
+    510138,
+    0
+   ],
+   "budget_share": 0.10223206412825651
+  },
+  {
+   "construction": "GSR fixed template",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR fixed template",
+   "step": "trigger",
+   "shape": "2/2",
+   "weight": 859,
+   "vsize": 215,
+   "varops": 21840,
+   "budget": 5790000,
+   "varops_inputs": [
+    21840,
+    0
+   ],
+   "budget_share": 0.0037720207253886012
+  },
+  {
+   "construction": "GSR fixed template",
+   "step": "cold",
+   "shape": "2/1",
+   "weight": 719,
+   "vsize": 180,
+   "varops": 20264,
+   "budget": 4390000,
+   "varops_inputs": [
+    20264,
+    0
+   ],
+   "budget_share": 0.004615945330296128
+  },
+  {
+   "construction": "GSR indexed output",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR indexed output",
+   "step": "trigger",
+   "shape": "2/2",
+   "weight": 861,
+   "vsize": 216,
+   "varops": 11656,
+   "budget": 5810000,
+   "varops_inputs": [
+    11656,
+    0
+   ],
+   "budget_share": 0.002006196213425129
+  },
+  {
+   "construction": "GSR indexed output",
+   "step": "hot",
+   "shape": "2/1",
+   "weight": 779,
+   "vsize": 195,
+   "varops": 510138,
+   "budget": 4990000,
+   "varops_inputs": [
+    510138,
+    0
+   ],
+   "budget_share": 0.10223206412825651
+  },
+  {
+   "construction": "GSR indexed output",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR indexed output",
+   "step": "trigger",
+   "shape": "2/2",
+   "weight": 861,
+   "vsize": 216,
+   "varops": 11656,
+   "budget": 5810000,
+   "varops_inputs": [
+    11656,
+    0
+   ],
+   "budget_share": 0.002006196213425129
+  },
+  {
+   "construction": "GSR indexed output",
+   "step": "cold",
+   "shape": "2/1",
+   "weight": 721,
+   "vsize": 181,
+   "varops": 11656,
+   "budget": 4410000,
+   "varops_inputs": [
+    11656,
+    0
+   ],
+   "budget_share": 0.0026430839002267574
+  },
+  {
+   "construction": "GSR full",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR full",
+   "step": "trigger",
+   "shape": "2/2",
+   "weight": 1073,
+   "vsize": 269,
+   "varops": 1570380,
+   "budget": 7930000,
+   "varops_inputs": [
+    1570380,
+    0
+   ],
+   "budget_share": 0.19803026481715005
+  },
+  {
+   "construction": "GSR full",
+   "step": "hot",
+   "shape": "2/1",
+   "weight": 737,
+   "vsize": 185,
+   "varops": 530806,
+   "budget": 4570000,
+   "varops_inputs": [
+    530806,
+    0
+   ],
+   "budget_share": 0.11615010940919038
+  },
+  {
+   "construction": "GSR full",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR full",
+   "step": "trigger",
+   "shape": "2/2",
+   "weight": 1073,
+   "vsize": 269,
+   "varops": 1570380,
+   "budget": 7930000,
+   "varops_inputs": [
+    1570380,
+    0
+   ],
+   "budget_share": 0.19803026481715005
+  },
+  {
+   "construction": "GSR full",
+   "step": "cold",
+   "shape": "2/1",
+   "weight": 753,
+   "vsize": 189,
+   "varops": 12022,
+   "budget": 4730000,
+   "varops_inputs": [
+    12022,
+    0
+   ],
+   "budget_share": 0.0025416490486257926
+  },
+  {
+   "construction": "GSR full (self-funded)",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR full (self-funded)",
+   "step": "trigger",
+   "shape": "1/1",
+   "weight": 671,
+   "vsize": 168,
+   "varops": 1570380,
+   "budget": 6210000,
+   "varops_inputs": [
+    1570380
+   ],
+   "budget_share": 0.2528792270531401
+  },
+  {
+   "construction": "GSR full (self-funded)",
+   "step": "hot",
+   "shape": "1/1",
+   "weight": 675,
+   "vsize": 169,
+   "varops": 1040868,
+   "budget": 6250000,
+   "varops_inputs": [
+    1040868
+   ],
+   "budget_share": 0.16653888
+  },
+  {
+   "construction": "GSR full (self-funded)",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR full (self-funded)",
+   "step": "trigger",
+   "shape": "1/1",
+   "weight": 671,
+   "vsize": 168,
+   "varops": 1570380,
+   "budget": 6210000,
+   "varops_inputs": [
+    1570380
+   ],
+   "budget_share": 0.2528792270531401
+  },
+  {
+   "construction": "GSR full (self-funded)",
+   "step": "cold",
+   "shape": "1/1",
+   "weight": 659,
+   "vsize": 165,
+   "varops": 522084,
+   "budget": 6090000,
+   "varops_inputs": [
+    522084
+   ],
+   "budget_share": 0.08572807881773399
+  },
+  {
+   "construction": "GSR full (vault recovery)",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR full",
+   "step": "vault recovery",
+   "shape": "2/1",
+   "weight": 785,
+   "vsize": 197,
+   "varops": 12022,
+   "budget": 5050000,
+   "varops_inputs": [
+    12022,
+    0
+   ],
+   "budget_share": 0.0023805940594059404
+  },
+  {
+   "construction": "GSR full",
+   "step": "vault recovery, fee inside",
+   "shape": "1/1",
+   "weight": 659,
+   "vsize": 165,
+   "varops": 522084,
+   "budget": 6090000,
+   "varops_inputs": [
+    522084
+   ],
+   "budget_share": 0.08572807881773399
+  },
+  {
+   "construction": "GSR full (partial)",
+   "step": "setup",
+   "shape": "1/1",
+   "weight": 444,
+   "vsize": 111,
+   "varops": 0,
+   "budget": 0,
+   "varops_inputs": [
+    0
+   ],
+   "budget_share": 0.0
+  },
+  {
+   "construction": "GSR full (partial)",
+   "step": "trigger",
+   "shape": "2/3",
+   "weight": 1304,
+   "vsize": 326,
+   "varops": 1592474,
+   "budget": 10240000,
+   "varops_inputs": [
+    1592474,
+    0
+   ],
+   "budget_share": 0.1555150390625
+  },
+  {
+   "construction": "GSR full (partial)",
+   "step": "trigger self-funded",
+   "shape": "1/2",
+   "weight": 902,
+   "vsize": 226,
+   "varops": 1592474,
+   "budget": 8520000,
+   "varops_inputs": [
+    1592474
+   ],
+   "budget_share": 0.18691009389671362
+  },
+  {
+   "construction": "GSR full (batch)",
+   "step": "trigger",
+   "shape": "3/3",
+   "weight": 1702,
+   "vsize": 426,
+   "varops": 3140760,
+   "budget": 13720000,
+   "varops_inputs": [
+    1570380,
+    1570380,
+    0
+   ],
+   "budget_share": 0.22891836734693877
+  },
+  {
+   "construction": "GSR rate-limited wallet",
+   "step": "spend",
+   "shape": "1/2",
+   "weight": 876,
+   "vsize": 219,
+   "varops": 2107042,
+   "budget": 8260000,
+   "varops_inputs": [
+    2107042
+   ],
+   "budget_share": 0.25508983050847456
+  },
+  {
+   "construction": "GSR rate-limited wallet",
+   "step": "new period",
+   "shape": "1/2",
+   "weight": 936,
+   "vsize": 234,
+   "varops": 2123790,
+   "budget": 8860000,
+   "varops_inputs": [
+    2123790
+   ],
+   "budget_share": 0.23970541760722347
+  },
+  {
+   "construction": "GSR rate-limited wallet",
+   "step": "recover",
+   "shape": "1/1",
+   "weight": 627,
+   "vsize": 157,
+   "varops": 522084,
+   "budget": 5770000,
+   "varops_inputs": [
+    522084
+   ],
+   "budget_share": 0.09048249566724437
+  }
+ ],
+ "rejections": [
+  {
+   "case": "fixed trigger: unvault amount -1",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of d6ef86e8bccd3e7e97cfcf5ccca94b2c49ecd0780fd94bf6f2ba6bf74b13b485 (wtxid 89f14e7c5c9220d8d3ce8c9b0e736a89bde11a7a017ba34c29a5db405839842d), spending de706c8c3b77a717b582345b8e4b679fd8d064d13f46152d6b49ff6a7d94e998:0"
+  },
+  {
+   "case": "fixed trigger: change to another script",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of d6feee8805aee849abeed8f6df4a173422684689b5c438a8802c064776b25337 (wtxid 831bf29e1db8d0ce42299435ff18ac4d2e7432262a5f44891ab8151a11caac6d), spending de706c8c3b77a717b582345b8e4b679fd8d064d13f46152d6b49ff6a7d94e998:0"
+  },
+  {
+   "case": "fixed trigger: extra output",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 8bc0b4e4a34d6b79c820131e0c25fa6f5977292e0d7bf9a164ace71c6aa63ea5 (wtxid f6ffa9350af2a308cea241cb61c98882bd248d320bea322a5adfc73eb780ee03), spending de706c8c3b77a717b582345b8e4b679fd8d064d13f46152d6b49ff6a7d94e998:0"
+  },
+  {
+   "case": "fixed trigger: fee input sequence changed",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 3e7fafd09000d1644ffe67d86ffa2fe81dd715a03e8fcda1b0705bb889fd6a5d (wtxid 364c64a99b07523b2664a5d5e839902b8e8c887a7658b86e52c0b4d5c9ed4959), spending de706c8c3b77a717b582345b8e4b679fd8d064d13f46152d6b49ff6a7d94e998:0"
+  },
+  {
+   "case": "fixed hot spend before the delay",
+   "reason": "non-BIP68-final non-BIP68-final"
+  },
+  {
+   "case": "fixed cold spend elsewhere",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 37b6765eed6d611ccff11656e70d5afb66501ed24271c1e7e369976acbe93ba6 (wtxid c0af25eeee2cc7a4f531caa2f825a54e360d2f3ca2d841adc610bfc6c92ed205), spending 51e4bb8441126a4c9f80bbdcbc8c382690069b3cf68bf053484794aa15280189:0"
+  },
+  {
+   "case": "indexed trigger: one sat moved to change",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 4fe0b9f9a59337a36d36d400930f7f8d3e603b549fbba6ff093c9299fb5cbf8d (wtxid e18a068c87f2b8c36c58166d95518645dcc0027a28a9f0ff0845d994b1bce06f), spending 14a77e91cec61d9ecbea66b4d9f7d82c5292976549c66f7ebabe9a07bdb1ab3a:0"
+  },
+  {
+   "case": "indexed trigger: unvault to another script",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of 7dc6fea14614f190c33b01702c7ba0c65141c9c8155ff44caee96042e47dd8b0 (wtxid 3772115e0316ed4595a6e70a022285a2a733a26d960995a4ceed48ff6e7ca114), spending 14a77e91cec61d9ecbea66b4d9f7d82c5292976549c66f7ebabe9a07bdb1ab3a:0"
+  },
+  {
+   "case": "indexed trigger: vault input moved off its output's index",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 1 of 304291b1045047621d30686045f446ffa7d2121498f3280df7f311f9a020d4a9 (wtxid 91b3f64795263401c3140975b1c179d71d6355be3cf503df546c30638776062f), spending 14a77e91cec61d9ecbea66b4d9f7d82c5292976549c66f7ebabe9a07bdb1ab3a:0"
+  },
+  {
+   "case": "indexed hot spend before the delay",
+   "reason": "non-BIP68-final non-BIP68-final"
+  },
+  {
+   "case": "indexed cold spend elsewhere",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of da610d4ab37e47a8a4674e98710852eecfffe019ea6c4cec4d71fbec49a5204e (wtxid 801a8dd44310beda01bec3d83903b0b383ea7534a3cb34e4c8cebf126ab85436), spending f6999e73dac831ef5a7620200c96f17a8c14ccf475090a39dd97e79f2b7adca1:0"
+  },
+  {
+   "case": "trigger before the vault output is COOLDOWN blocks old",
+   "reason": "non-BIP68-final non-BIP68-final"
+  },
+  {
+   "case": "trigger: unvault output carries another destination than the witness",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of f645f0360f743bd0cbe04fbfae4d5aa347eff8af87fdd96a653921eb532eb8c2 (wtxid 44e3d5fa7ccffb0df445dc6a23a6419f6350b8779fb31719d06f8555db188f9f), spending bce855b976c7e3b4be63fd793edb5cc24156ce875e858dec24dfe3815b53e95d:0"
+  },
+  {
+   "case": "trigger: not signed by the hot key",
+   "reason": "mempool-script-verify-flag-failed (Invalid Schnorr signature) mempool-script-verify-flag-failed (Invalid Schnorr signature), input 0 of 00d47b7f0f6b9d69d4e5af02c3f2b86e1de52b6a13629329d0161ba97c2b148b (wtxid effe585f5e57cbad625fe15ffe10ee250b8be6dcb8d2bc7b6fa701c073e168c6), spending bce855b976c7e3b4be63fd793edb5cc24156ce875e858dec24dfe3815b53e95d:0"
+  },
+  {
+   "case": "withdraw before the delay",
+   "reason": "non-BIP68-final non-BIP68-final"
+  },
+  {
+   "case": "withdraw to another address than the one fixed at trigger",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of fbc276e72dc1ba43c7db24a38f056fe8e2810aa83c34c79087056d454619643e (wtxid 2a25ba0d6a633ff9d0c15ec094c00191cb4caa5bba998ad2d87f4cb13eb4f5af), spending 00d47b7f0f6b9d69d4e5af02c3f2b86e1de52b6a13629329d0161ba97c2b148b:0"
+  },
+  {
+   "case": "keyless withdraw takes 1 sat from the unvault output",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of ca37fdfa29c365ce9ea040865ac4f052c539703c880afe2d52f4dc4fc5b365b8 (wtxid 8fa7eda725b7463aa5666c421a5f9770a8d77ac0bd377704d18d1acac1b8f7f4), spending 00d47b7f0f6b9d69d4e5af02c3f2b86e1de52b6a13629329d0161ba97c2b148b:0"
+  },
+  {
+   "case": "recovery elsewhere",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of 3d5660ac55f38b19c60f3b27a103be29866a2f090ba09e3b66805932aeea5386 (wtxid 402322c59d44a23046a7686c9d5ea15fd0c49017083aa21762ec03943782ec42), spending 904fab09b5481eb7fcfa3ff26155b8de5f79f5e5baaa42c10e481efd6b6c3b9e:0"
+  },
+  {
+   "case": "keyless recovery skims max_fee to a third party's output",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of b9921c92d220bc201983da37883f5165247b8feed2837ff18072f41f6402d850 (wtxid 6bf490ce945c01401dd51d28860e9fe378a10779ac6c6e2f6ca24be372f4d408), spending 904fab09b5481eb7fcfa3ff26155b8de5f79f5e5baaa42c10e481efd6b6c3b9e:0"
+  },
+  {
+   "case": "trigger fee above max_fee",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of bc47690fd0aaf69e10b5c4b2fc3e78094e3ded5b2b789bd744a094f71ff55a17 (wtxid 29e93fd023fa96f76513ebe4995d618d2b43d1f6b1c27957e6659171e7628866), spending 4a33ccee65e5dcee3d6784a2f21cb330ed6565320988f2d3b2eabe0f201d2bda:0"
+  },
+  {
+   "case": "withdraw fee above max_fee",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 1f0c48a031faf0a7b40b6d4a2c4219f6a325a9a77f24bc589ce0f199a4d9a3aa (wtxid f66d74162a01d340b30866293103207f23c4cc73cad4eea66d1bcf0ce1119ba3), spending 74e20d27c95ea0d7e575cfc82ca340b0af919295611bb5b05719489d74ad8407:0"
+  },
+  {
+   "case": "withdraw fee from inside without the hot key",
+   "reason": "mempool-script-verify-flag-failed (Invalid Schnorr signature) mempool-script-verify-flag-failed (Invalid Schnorr signature), input 0 of 2bb614ad82071fd0ec53c275b42e4a555bef238047d2f471673a31dd92cff2e4 (wtxid 91ec4a5a60be22fc20e8d3c27785cd6e2c568167e56c9cff3baa36776fcdeda8), spending 74e20d27c95ea0d7e575cfc82ca340b0af919295611bb5b05719489d74ad8407:0"
+  },
+  {
+   "case": "recovery fee above max_fee",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 647d2382a6cdeb21c5af512b9601a6f0e66c67aa4e6b92be027c723958ac4f5a (wtxid c565c93ae1a0dc41892be4853ca69b7b7988a2046fa4d2e76b0622b87ede2edb), spending ca5ec5b5250ee3e1971a26d8158d97cfaa4af4ab5cfcd1d32f24987415efd175:0"
+  },
+  {
+   "case": "recovery fee from inside without the watchtower key",
+   "reason": "mempool-script-verify-flag-failed (Invalid Schnorr signature) mempool-script-verify-flag-failed (Invalid Schnorr signature), input 0 of 6b248e2a44de54fd654a61859a3bea18949d9f512302552c893853e8e573474c (wtxid fcba76a69faa6a517a6a599e0da21bd146a2b8e1d5da6bca7510709417e4d64a), spending ca5ec5b5250ee3e1971a26d8158d97cfaa4af4ab5cfcd1d32f24987415efd175:0"
+  },
+  {
+   "case": "keyless recovery paying its fee from inside",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 6b248e2a44de54fd654a61859a3bea18949d9f512302552c893853e8e573474c (wtxid 975cdf68afcf06a079133c261118ec41f533fd2799456bc4f9841d230806b795), spending ca5ec5b5250ee3e1971a26d8158d97cfaa4af4ab5cfcd1d32f24987415efd175:0"
+  },
+  {
+   "case": "vault recovery elsewhere",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of a4ddd5442a0049c737224bd26aae8b174b82dacd8a03b97ab4f2d4fa24d8dc01 (wtxid 15dc0ef23a5c2b9ffaacdf8c2c4091e3eb9bea045ddf7c66d2d31268835e4e28), spending 822883aae29a5298b15a1281fa92bc80c53cf3ea2d673e8451a52aab9abc042d:0"
+  },
+  {
+   "case": "partial: a fourth output drains the revault by max_fee + 1",
+   "reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element) mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element), input 0 of 0329e41e80c7230a4ed4ee2a8c71bcd1a11bd5f130dd5eb06811ff1bede3cdf9 (wtxid b34d7af6ee9c1ae73d5ebf4849f1141fe5565e082e3f42e37c9066863ac29f66), spending e6502a899b807406f28e0d6b170f82f4ac385623befec3fe0056aed498c787e7:0"
+  },
+  {
+   "case": "partial: remainder to another script",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of 8ca0db96cad88ba41e899c8562e2bd7945b9393078273a6a8bd66ee8aa24d0a3 (wtxid 2d82fd893ce2af44e1da0b44c894749ddd915340f371ccc91b1d42006fa1a092), spending e6502a899b807406f28e0d6b170f82f4ac385623befec3fe0056aed498c787e7:0"
+  },
+  {
+   "case": "partial: revault not at index i + input count",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of ef60a4cf6c76a91c1869e3602b9b4ca9bbb5583a5abcd744603e53d5720bebf8 (wtxid afb521dd554bfa1dbd5b2dd6ac251a6a908a376f532df3fcc0c5fa5955cc329b), spending e6502a899b807406f28e0d6b170f82f4ac385623befec3fe0056aed498c787e7:0"
+  },
+  {
+   "case": "chained partial trigger on a fresh revault (before the cooldown)",
+   "reason": "non-BIP68-final non-BIP68-final"
+  },
+  {
+   "case": "half-spend: two vault inputs, one output (input 1 has no paired output)",
+   "reason": "mempool-script-verify-flag-failed (OP_TX selection outside the transaction, or transaction context unavailable) mempool-script-verify-flag-failed (OP_TX selection outside the transaction, or transaction context unavailable), input 1 of 17e5aafd20eca224f730b751eb3de0a101a18105db62a5b4089c34469431c1be (wtxid 1561de98e2fbad59a8c280a7a3a3f8e3fb56264209c77921b5bf7dafecf4b26b), spending 4b759507f0d7838e9987a042589758fdd156008ed7b76f867b23752ca43b1ae6:1"
+  },
+  {
+   "case": "half-spend: input 1's paired output is not its unvault output",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 1 of deff0c525fb3c1033bfef1401dd6d7768377e7c9d13599d05ca1e69bd3ebcdc5 (wtxid e2076db5668a0f1425f205ba47e5a6e14aa9e3af373dfa57dc97817f6332b42e), spending 4b759507f0d7838e9987a042589758fdd156008ed7b76f867b23752ca43b1ae6:1"
+  },
+  {
+   "case": "negative control: half-spend against output-0 pairing",
+   "reason": "ACCEPTED, fee 0.10000000 BTC (half the funds)"
+  },
+  {
+   "case": "wallet: one spend of X + 1",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation), input 0 of 3382fc0f3cfd6c9147249216627b10baddd307e626442222b88d621e09fa0701 (wtxid a2acb379926353dcef66a135ca1babb7af44ff51581bb3111dcc253b06e23f5f), spending 235fa014f208bd7e23fb8da10d887488fb4230ef74a857a187513584ebdc76b5:0"
+  },
+  {
+   "case": "wallet: successor resets the spent counter",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of ad13d17195f3beeea8643057b6d3904bff8ca7d24bc8930053151157b3247d37 (wtxid 677c2c3a7e3320c74165ac624373c68cf34405e08c18b8a2df0c870560ec9fde), spending 235fa014f208bd7e23fb8da10d887488fb4230ef74a857a187513584ebdc76b5:0"
+  },
+  {
+   "case": "wallet: second spend in the period exceeds X",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation), input 0 of 7bbe9d174141a5793803fde1c8cd02b51d38684712b855b1bc11e5e426558ecf (wtxid e19e3c17ea48f1ab38ea8c21bb4b07f050935be10165cee5a63afabdea6d7dc8), spending 217a74d8747a72105b7fd12549449e4c5a08591fc59890b82cc031166faea47f:0"
+  },
+  {
+   "case": "wallet: new period from an output younger than P",
+   "reason": "non-BIP68-final non-BIP68-final"
+  },
+  {
+   "case": "wallet: new period with nLockTime before start + P",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation), input 0 of 5176673ebaf9250818c9b3219514e605891d84b35ea6eb99e2faf0ef61716410 (wtxid 4f5564c9f87011006b2b9e686bf469d0b2e87682dda7c08356baf9410c32eaa4), spending 272f98917877308f4509b5167fea0a2aa6a27d2a7d46f766cb25edd76c4637eb:0"
+  },
+  {
+   "case": "wallet: new period with a time-based locktime",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation), input 0 of b14037017718a0e3a297f171b353761be0708978b71452cf3c3d3818203d6c34 (wtxid 278ec7359b68b485ec24c1bf44dce9671dc854fb95df40c4df847be7f0850ca9), spending 272f98917877308f4509b5167fea0a2aa6a27d2a7d46f766cb25edd76c4637eb:0"
+  },
+  {
+   "case": "wallet: new period with a final sequence (locktime unenforced)",
+   "reason": "mempool-script-verify-flag-failed (Locktime requirement not satisfied) mempool-script-verify-flag-failed (Locktime requirement not satisfied), input 0 of 5506f7fe1c2519adea4aca9f93cb39d26624b801748255401c8eb5edbe626bd8 (wtxid 41582e36c00faec422c9b52a61b960fbf7f5d7620ec24d77cb8f10662db8faf8), spending 272f98917877308f4509b5167fea0a2aa6a27d2a7d46f766cb25edd76c4637eb:0"
+  },
+  {
+   "case": "wallet: new period spends X + 1",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation), input 0 of f53af57576bc56adabefbfe8b32cc6999cdaae04f3a87afba04159ff20e53307 (wtxid 46f6b24cd4fd1660e741b9794799d28398499ab2885b980fbb05c8f4f7bbc471), spending 272f98917877308f4509b5167fea0a2aa6a27d2a7d46f766cb25edd76c4637eb:0"
+  },
+  {
+   "case": "wallet: chained new period spending a second idle period at once",
+   "reason": "non-BIP68-final non-BIP68-final"
+  },
+  {
+   "case": "wallet: spend in the new period above X",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation), input 0 of c4550722c81ee5f4d0b2098ce8f20a24b912e37edb6b1769dc66c99fe0ddd541 (wtxid 4fe53c7d7b22bdd478d72a7eb61e8a99a646b9c82746f2f0932909d6c30a1a3b), spending c32b71581cb8b6ef65131db9ecc7ffe9032e38f107b985c173e88d834ca29b88:0"
+  },
+  {
+   "case": "wallet: recovery elsewhere",
+   "reason": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation) mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation), input 0 of fb40781ddffe400472ddd3e6bf6c748d1183390aa6d98ce93be5a62ed8450011 (wtxid 995e171021d84e758217ea3a5a5d04696e77e7b7edd58350275484174ffbd0df), spending c32b71581cb8b6ef65131db9ecc7ffe9032e38f107b985c173e88d834ca29b88:0"
+  },
+  {
+   "case": "wallet: recovery without the watchtower key",
+   "reason": "mempool-script-verify-flag-failed (Invalid Schnorr signature) mempool-script-verify-flag-failed (Invalid Schnorr signature), input 0 of 9ab0139b7fa693f95650c00771a64af938a3508957ace2ed18bf48b6eb9ca8be (wtxid d6f5a350e88b6c9d97d8aa290aa6412e6f71be4008cc5e0dc087e0e460c96243), spending c32b71581cb8b6ef65131db9ecc7ffe9032e38f107b985c173e88d834ca29b88:0"
+  }
+ ]
+}
