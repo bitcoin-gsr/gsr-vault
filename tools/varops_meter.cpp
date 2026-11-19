@@ -62,7 +62,8 @@ int main(int argc, char** argv)
         ScriptError err{SCRIPT_ERR_OK};
         const bool ok{VerifyScript(tx.vin[i].scriptSig, spent[i].scriptPubKey, &tx.vin[i].scriptWitness, flags, checker, &err, shared)};
         if (i) std::cout << ",";
-        std::cout << "{\"varops\":" << used << ",\"ok_unbounded\":" << (ok_alone ? "true" : "false")
+        std::cout << "{\"varops\":" << used << ",\"witness_size\":" << ::GetSerializeSize(tx.vin[i].scriptWitness.stack)
+                  << ",\"ok_unbounded\":" << (ok_alone ? "true" : "false")
                   << ",\"ok\":" << (ok ? "true" : "false") << ",\"error\":\"" << ScriptErrorString(ok ? err_alone : err) << "\"}";
     }
     std::cout << "],\"total_varops\":" << total << "}\n";

@@ -3,14 +3,15 @@
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """GSR vaults on regtest (jmoik/bitcoin gsr @ ad6c16f, Tapleaf 0xC2).
 
-A. Fixed template (CTV-like), ported from feature_tapscript_v2_op_tx_vaults.py.
-B. Indexed output, ported from the same test.
-C. Full GSR vault: DATATWEAK destination, max_fee, partial revault, batching,
-   half-spend rejection (with a weak-pairing negative control).
-D. Rate-limited wallet (plan item 14).
+A. Fixed template: every covenant step a template (Wang's TXHASH vault on 0xC2).
+B. Full GSR vault: destination fixed at trigger (DATATWEAK), max_fee, partial
+   withdrawal with revault, batching, half-spend rejection (with a negative control).
+C. Rate-limited wallet: at most X sats per period.
+D. Bounded same-vault merge: up to 16 coins into one output, against paired batching,
+   with a negative control.
 
-Every accepted transaction in Wang's shapes is measured: weight, vsize, and the
-exact varops per input with the transaction's budget (tools/varops_meter).
+Every accepted transaction in Wang's shapes is measured: weight, and the exact
+varops per input with the transaction's budget (tools/varops_meter).
 Results go to results/measurements.json.
 """
 
@@ -22,7 +23,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(HERE)
-GSR_ROOT = os.environ.get("GSR_ROOT", "/Users/julian/Code/bitcoin/projects/gsr-stark-verifier")
+GSR_ROOT = os.environ.get("GSR_ROOT", os.path.join(os.path.dirname(PROJECT), "gsr-stark-verifier"))
 sys.path.insert(0, os.path.join(GSR_ROOT, "bitcoin", "test", "functional"))
 sys.path.insert(0, PROJECT)
 
@@ -39,8 +40,9 @@ from gsr_vault import (  # noqa: E402
     NUMS,
     FixedTemplateVault,
     GsrVault,
-    IndexedOutputVault,
+    MergeVault,
     RateLimitedWallet,
+    WeakMergeVault,
     WeakPairingVault,
     leaf_witness,
     num_bytes,
@@ -58,6 +60,7 @@ SETUP_FEE = 1_000
 STEP_FEE = 2_000            # fee of trigger, hot and cold steps
 CHANGE = 50_000             # change returned by a trigger's fee input
 SEQ = 0xFFFFFFFD
+MERGE_BOUND = 16            # inputs a merge leaf scans
 
 
 class Tx(CTransaction):
@@ -198,6 +201,9 @@ class GsrVaultTest(BitcoinTestFramework):
             "weight": out["weight"], "vsize": (out["weight"] + 3) // 4,
             "varops": out["total_varops"], "budget": out["budget"],
             "varops_inputs": [i["varops"] for i in out["inputs"]],
+            "witness_sizes": [i["witness_size"] for i in out["inputs"]],
+            "spends_0xc2": [len(w.scriptWitness.stack) >= 2 and w.scriptWitness.stack[-1][:1] in (b"\xc2", b"\xc3")
+                            for w in tx.wit.vtxinwit],
         }
         rec["budget_share"] = rec["varops"] / rec["budget"] if rec["budget"] else 0.0
         self.measurements.append(rec)
@@ -217,7 +223,7 @@ class GsrVaultTest(BitcoinTestFramework):
 
     # --- A. fixed template ------------------------------------------------------------
     def test_fixed_template(self):
-        self.log.info("A. Fixed-template vault (CTV-like)")
+        self.log.info("A. Fixed-template vault")
         name = "GSR fixed template"
         change_spk = self.wallet_spk
         plan = FixedTemplateVault(hot=self.hot, cold_spk=self.cold_spk, change_spk=change_spk,
@@ -263,56 +269,7 @@ class GsrVaultTest(BitcoinTestFramework):
                 self.measure(name, "cold", cold)
                 self.mine(cold)
 
-    # --- B. indexed output ------------------------------------------------------------
-    def test_indexed_output(self):
-        self.log.info("B. Indexed-output vault")
-        name = "GSR indexed output"
-        plan = IndexedOutputVault(hot=self.hot, cold_spk=self.cold_spk, delay=DELAY)
-        for path in ("hot", "cold"):
-            vault = self.setup_vault(name, plan.vault_tap.scriptPubKey)
-            fee_coin, = self.wallet_coins(CHANGE + STEP_FEE)
-            trig = self.tx([(vault, SEQ), (fee_coin, SEQ)],
-                           [CTxOut(vault.value, plan.unvault_tap.scriptPubKey), CTxOut(CHANGE, self.wallet_spk)])
-            self.set_leaf(trig, 0, plan.vault_tap, "vault")
-            self.sign_wallet(trig, 1)
-            if path == "hot":
-                bad = copy.deepcopy(trig)
-                bad.vout[0].nValue -= 1
-                bad.vout[1].nValue += 1
-                self.reject(self.finalize(bad), "indexed trigger: one sat moved to change")
-                bad = copy.deepcopy(trig)
-                bad.vout[0].scriptPubKey = self.new_spk()
-                self.reject(self.finalize(bad), "indexed trigger: unvault to another script")
-                bad = copy.deepcopy(trig)
-                bad.vin.reverse()
-                bad.wit.vtxinwit.reverse()
-                bad.spent.reverse()
-                self.reject(self.finalize(bad), "indexed trigger: vault input moved off its output's index")
-            self.accept(trig, "indexed trigger")
-            self.measure(name, "trigger", trig)
-            unvault = self.mine(trig)[0]
-            fee_coin, = self.wallet_coins(STEP_FEE)
-            if path == "hot":
-                hot = self.tx([(unvault, DELAY), (fee_coin, SEQ)], [CTxOut(unvault.value, self.new_spk())])
-                self.set_leaf(hot, 0, plan.unvault_tap, "hot", [self.leaf_sig(hot, 0, plan.hot_leaf)])
-                self.sign_wallet(hot, 1)
-                self.premature(hot, "indexed hot spend before the delay")
-                self.generate(self.nodes[0], DELAY - 1)
-                self.accept(hot, "indexed hot spend")
-                self.measure(name, "hot", hot)
-                self.mine(hot)
-            else:
-                cold = self.tx([(unvault, SEQ), (fee_coin, SEQ)], [CTxOut(unvault.value, self.cold_spk)])
-                self.set_leaf(cold, 0, plan.unvault_tap, "cold")
-                self.sign_wallet(cold, 1)
-                bad = copy.deepcopy(cold)
-                bad.vout[0].scriptPubKey = self.new_spk()
-                self.reject(self.finalize(bad), "indexed cold spend elsewhere")
-                self.accept(cold, "indexed cold spend")
-                self.measure(name, "cold", cold)
-                self.mine(cold)
-
-    # --- C. full GSR vault ------------------------------------------------------------
+    # --- B. full GSR vault ------------------------------------------------------------
     def gsr_trigger(self, plan, inputs, outputs, d_by_input, leaf="trigger"):
         """inputs: [(Coin, seq)], d_by_input: {index: d} for vault inputs, which get the cooldown sequence."""
         tx = self.tx(inputs, outputs)
@@ -334,7 +291,7 @@ class GsrVaultTest(BitcoinTestFramework):
         self.generate(self.nodes[0], COOLDOWN - 1)
 
     def test_gsr_vault(self):
-        self.log.info("C. Full GSR vault")
+        self.log.info("B. Full GSR vault")
         name = "GSR full"
         plan = GsrVault(hot=self.hot, watch=self.watch, cold_spk=self.cold_spk, delay=DELAY, max_fee=MAX_FEE, cooldown=COOLDOWN)
         V = plan.vault_tap.scriptPubKey
@@ -503,7 +460,7 @@ class GsrVaultTest(BitcoinTestFramework):
         self.rejections.append({"case": "negative control: half-spend against output-0 pairing",
                                 "reason": f"ACCEPTED, fee {res['fees']['base']} BTC (half the funds)"})
 
-    # --- D. rate-limited wallet ------------------------------------------------------
+    # --- C. rate-limited wallet ------------------------------------------------------
     def rl_tx(self, rl, coin, start, spent, leaf, succ_value, succ_state, pay, locktime=0, seq=None):
         if seq is None:
             seq = rl.period if leaf == "new_period" else SEQ
@@ -514,7 +471,7 @@ class GsrVaultTest(BitcoinTestFramework):
         return self.set_leaf(tx, 0, tap, leaf, [self.leaf_sig(tx, 0, script), num_bytes(start), num_bytes(spent)])
 
     def test_rate_limited_wallet(self):
-        self.log.info("D. Rate-limited wallet: at most X sats per period")
+        self.log.info("C. Rate-limited wallet: at most X sats per period")
         node = self.nodes[0]
         X, P = 1_000_000, DELAY
         rl = RateLimitedWallet(hot=self.hot, watch=self.watch, cold_spk=self.cold_spk, limit=X, period=P, max_fee=MAX_FEE)
@@ -580,14 +537,194 @@ class GsrVaultTest(BitcoinTestFramework):
         self.measure("GSR rate-limited wallet", "recover", rec)
         self.mine(rec)
 
+    # --- D. bounded same-vault merge ----------------------------------------------------
+    def merge_inputs(self, plan, tx, leaf, m, d=None, key=None):
+        """Fill the witness of every input that spends plan's vault with merge leaf `leaf`,
+        anchored at m (an index, or {input: index})."""
+        self.finalize(tx)
+        script = plan.vault_tap.leaves[leaf].script
+        for i, spent in enumerate(tx.spent):
+            if spent.scriptPubKey != plan.vault_tap.scriptPubKey:
+                continue
+            args = [num_bytes(m[i] if isinstance(m, dict) else m)]
+            if leaf == "merge_trigger":
+                args += [d, self.leaf_sig(tx, i, script, key=key)]
+            elif leaf == "merge_recover_fee":
+                args += [self.leaf_sig(tx, i, script, key=key or self.watch_key)]
+            self.set_leaf(tx, i, plan.vault_tap, leaf, args)
+        return tx
+
+    def keyed_all(self, tx, tap, leaf, key):
+        """keyed() for every input that spends tap."""
+        self.finalize(tx)
+        script = tap.leaves[leaf].script
+        for i, spent in enumerate(tx.spent):
+            if spent.scriptPubKey == tap.scriptPubKey:
+                self.set_leaf(tx, i, tap, leaf, [self.leaf_sig(tx, i, script, key=key)])
+        return tx
+
+    def test_merge(self):
+        self.log.info(f"D. Bounded same-vault merge (bound {MERGE_BOUND} inputs)")
+        kw = dict(hot=self.hot, watch=self.watch, cold_spk=self.cold_spk, delay=DELAY, max_fee=MAX_FEE, cooldown=COOLDOWN)
+        plan = MergeVault(bound=MERGE_BOUND, **kw)
+        paired = GsrVault(**kw)
+        V, P = plan.vault_tap.scriptPubKey, paired.vault_tap.scriptPubKey
+        d = self.new_spk()
+        U = plan.unvault_tap(d)
+        assert_equal(U.scriptPubKey, paired.unvault_tap(d).scriptPubKey)   # same unvault tree
+        cold = self.cold_spk
+        VA = VAULT_AMOUNT
+
+        self.log.info("  Must-reject cases, three coins")
+        c = self.fund([(VA, V)] * 3)
+        total = 3 * VA
+        ins = [(x, COOLDOWN) for x in c]
+
+        def mtrig(outs, m=0, dd=d, key=None, inputs=ins):
+            return self.merge_inputs(plan, self.tx(inputs, outs), "merge_trigger", m, d=dd, key=key)
+
+        good = mtrig([CTxOut(total - 3 * STEP_FEE, U.scriptPubKey)])
+        self.premature(good, "merge trigger before the coins are COOLDOWN blocks old")
+        self.cool()
+        self.reject(mtrig([CTxOut(total - MAX_FEE - 1, U.scriptPubKey)]), "merge trigger: output below the group total less max_fee")
+        self.reject(mtrig([CTxOut(total - 3 * STEP_FEE, plan.unvault_tap(self.new_spk()).scriptPubKey)]),
+                    "merge trigger: output carries another destination than the witness")
+        self.reject(mtrig([CTxOut(total - 3 * STEP_FEE, U.scriptPubKey)], key=generate_privkey()), "merge trigger: not signed by the hot key")
+        bad = copy.deepcopy(good)
+        bad.wit.vtxinwit[0].scriptWitness.stack.insert(0, b"")
+        self.reject(bad, "merge trigger: extra witness item (shifts the scan's stack base)")
+        fee_coin, = self.wallet_coins(CHANGE + STEP_FEE)
+        fins = [(fee_coin, SEQ)] + ins
+        fouts = [CTxOut(total, U.scriptPubKey), CTxOut(CHANGE, self.wallet_spk)]
+        self.reject(mtrig(fouts, m=0, inputs=fins), "merge trigger: anchor m at the fee input, not a group member")
+        self.accept(mtrig([fouts[1], fouts[0]], m=1, inputs=fins), "merge trigger anchored at member input 1")
+        self.accept(good, "merge trigger 3/1")
+        bad = copy.deepcopy(good)
+        for i in range(3):
+            bad.wit.vtxinwit[i].scriptWitness.stack[0] = b"\x00"
+        self.reject(bad, "merge trigger: a relayer pads m with a zero byte (same txid, heavier)")
+        bad = copy.deepcopy(good)
+        bad.wit.vtxinwit[2].scriptWitness.stack[1] = self.new_spk()
+        self.reject(bad, "merge trigger: members carry different destinations")
+        bad = mtrig([CTxOut(total - MAX_FEE - 1, U.scriptPubKey)])
+        self.set_leaf(bad, 0, plan.vault_tap, "trigger", [d, self.leaf_sig(bad, 0, plan.trigger_leaf)])
+        self.reject(bad, "merge trigger: anchor runs the single-coin trigger, output below the total less max_fee")
+        outs = [CTxOut(1_000, self.wallet_spk)] * 3 + [CTxOut(total - 3 * STEP_FEE - 3_000, U.scriptPubKey)]
+        self.reject(mtrig(outs, m=3), "merge trigger: anchor m beyond the last input")
+
+        rins = [(x, SEQ) for x in c] + [(fee_coin, SEQ)]
+        rgood = self.merge_inputs(plan, self.tx(rins, [CTxOut(total, cold), CTxOut(CHANGE, self.wallet_spk)]), "merge_recover", 0)
+        bad = self.merge_inputs(plan, self.tx(rins, [CTxOut(total - 1, cold), CTxOut(CHANGE + 1, self.wallet_spk)]), "merge_recover", 0)
+        self.reject(bad, "merge recovery (keyless): 1 sat short of the group total")
+        bad = self.merge_inputs(plan, self.tx(rins, [CTxOut(VA, cold), CTxOut(CHANGE, self.wallet_spk)]), "merge_recover", 0)
+        self.set_leaf(bad, 0, plan.vault_tap, "recover")
+        self.reject(bad, "merge recovery: member 0 recovers alone into output 0, the merge cannot count it twice")
+        bad = self.merge_inputs(plan, self.tx([(x, SEQ) for x in c], [CTxOut(total - 3 * STEP_FEE, cold)]),
+                                "merge_recover_fee", 0, key=self.hot_key)
+        self.reject(bad, "merge recovery fee from inside without the watchtower key")
+        bad = self.merge_inputs(plan, self.tx(rins, [CTxOut(total, self.new_spk()), CTxOut(CHANGE, self.wallet_spk)]), "merge_recover", 0)
+        self.reject(bad, "merge recovery (keyless) to another script than the recovery address")
+        bad = self.merge_inputs(plan, self.tx(rins, [CTxOut(VA, cold)] * 3 + [CTxOut(CHANGE, self.wallet_spk)]),
+                                "merge_recover", {0: 0, 1: 1, 2: 2})
+        self.reject(bad, "merge recovery: each member anchors its own output holding one coin")
+        bad = copy.deepcopy(rgood)
+        bad.wit.vtxinwit[0].scriptWitness.stack.insert(0, b"")
+        self.reject(bad, "merge recovery (keyless): extra witness item")
+
+        def mrec_fee(out):
+            return self.merge_inputs(plan, self.tx([(x, SEQ) for x in c], [CTxOut(out, cold)]), "merge_recover_fee", 0)
+        self.reject(mrec_fee(total - MAX_FEE - 1), "merge recovery fee above max_fee")
+        ok = mrec_fee(total - MAX_FEE)
+        self.accept(ok, "merge recovery fee exactly max_fee")
+        bad = copy.deepcopy(ok)
+        bad.wit.vtxinwit[1].scriptWitness.stack.insert(0, b"")
+        self.reject(bad, "merge recovery (watchtower): extra witness item")
+
+        # Collisions with other contracts' coins.
+        victim, = self.fund([(VA, P)])
+        plan2 = MergeVault(bound=MERGE_BOUND, **{**kw, "hot": compute_xonly_pubkey(generate_privkey())[0]})
+        b0, b1 = self.fund([(VA, plan2.vault_tap.scriptPubKey)] * 2)
+        weak = WeakMergeVault(bound=MERGE_BOUND, **kw)
+        w0, w1 = self.fund([(VA, weak.vault_tap.scriptPubKey)] * 2)
+        fee_coin, = self.wallet_coins(STEP_FEE)
+
+        def collide(merger, coins):
+            tx = self.tx([(victim, SEQ)] + [(x, SEQ) for x in coins] + [(fee_coin, SEQ)], [CTxOut(2 * VA, cold)])
+            self.merge_inputs(merger, tx, "merge_recover", 0)
+            return self.set_leaf(tx, 0, paired.vault_tap, "recover")    # victim: keyless, pairs with output 0
+        self.reject(collide(plan, c[:2]), "merge output on another vault's paired output (anchor not a member)")
+        tx = self.tx([(c[0], SEQ), (c[1], SEQ), (b0, SEQ), (b1, SEQ), (fee_coin, SEQ)], [CTxOut(2 * VA, cold)])
+        self.merge_inputs(plan, tx, "merge_recover", 0)
+        self.merge_inputs(plan2, tx, "merge_recover", 0)
+        self.reject(tx, "two vaults with the same recovery address merge into one output")
+        res = self.accept(collide(weak, [w0, w1]), "unanchored merge takes another vault's paired output")
+        self.log.info(f"    negative control: unanchored merge ACCEPTS the collision, fee {res['fees']['base']} BTC")
+        self.rejections.append({"case": "negative control: unanchored merge claims another vault's paired output",
+                                "reason": f"ACCEPTED, fee {res['fees']['base']} BTC (the other vault's whole coin)"})
+
+        self.accept(rgood, "merge recovery 4/2, keyless")
+        self.measure("GSR merge", "recover keyless", rgood)
+        self.mine(rgood)
+
+        self.log.info("  Cost against paired batching: n coins to one destination, and n coins recovered")
+        unvaults = {}
+        for n in (1, 2, 4, 8, MERGE_BOUND):
+            coins = self.fund([(VA, V)] * (2 * n) + [(VA, P)] * (2 * n))
+            mt, mr, pt, pr = coins[:n], coins[n:2 * n], coins[2 * n:3 * n], coins[3 * n:]
+            if n == MERGE_BOUND:
+                fee_coin, = self.wallet_coins(STEP_FEE)
+                tx = self.tx([(x, SEQ) for x in mr] + [(fee_coin, SEQ)], [CTxOut(n * VA, cold)])
+                self.reject(self.merge_inputs(plan, tx, "merge_recover", 0), f"merge with {n + 1} inputs, above the bound {n}")
+                # The bound counts every input: a keyless merge at the bound takes n - 1 coins and a fee input.
+                tx = self.tx([(x, SEQ) for x in mr[:n - 1]] + [(fee_coin, SEQ)], [CTxOut((n - 1) * VA, cold)])
+                self.accept(self.merge_inputs(plan, tx, "merge_recover", 0), f"keyless merge of {n - 1} coins plus a fee input")
+            self.cool()
+            fee = n * STEP_FEE
+            mtx = self.merge_inputs(plan, self.tx([(x, COOLDOWN) for x in mt], [CTxOut(n * VA - fee, U.scriptPubKey)]),
+                                    "merge_trigger", 0, d=d)
+            self.accept(mtx, f"merge trigger {n}/1")
+            self.measure("GSR merge", "trigger", mtx)
+            ptx = self.gsr_trigger(paired, [(x, SEQ) for x in pt], [CTxOut(VA - STEP_FEE, U.scriptPubKey)] * n,
+                                   {i: d for i in range(n)})
+            self.accept(ptx, f"paired trigger {n}/{n}")
+            self.measure("GSR paired", "trigger", ptx)
+            mrx = self.merge_inputs(plan, self.tx([(x, SEQ) for x in mr], [CTxOut(n * VA - fee, cold)]), "merge_recover_fee", 0)
+            self.accept(mrx, f"merge recovery {n}/1, watchtower key")
+            self.measure("GSR merge", "recover", mrx)
+            prx = self.keyed_all(self.tx([(x, SEQ) for x in pr], [CTxOut(VA - STEP_FEE, cold)] * n),
+                                 paired.vault_tap, "recover_fee", self.watch_key)
+            self.accept(prx, f"paired recovery {n}/{n}, watchtower key")
+            self.measure("GSR paired", "recover", prx)
+            if n == 1:
+                single = self.gsr_trigger(plan, [(x, SEQ) for x in mr], [CTxOut(VA - STEP_FEE, U.scriptPubKey)], {0: d})
+                self.accept(single, "merge vault, single-coin trigger leaf 1/1")
+                self.measure("GSR merge (single-coin leaf)", "trigger", single)
+                single = self.keyed(self.tx([(mt[0], SEQ)], [CTxOut(VA - STEP_FEE, cold)]), 0, plan.vault_tap, "recover_fee", self.watch_key)
+                self.accept(single, "merge vault, single-coin recover_fee leaf 1/1")
+                self.measure("GSR merge (single-coin leaf)", "recover", single)
+            unvaults[n] = (self.mine(mtx)[0], self.mine(ptx))
+            self.mine(mrx)
+            self.mine(prx)
+
+        self.generate(self.nodes[0], DELAY)
+        for n, (mu, pus) in unvaults.items():
+            if n == 1:
+                wtx = self.keyed(self.tx([(mu, DELAY)], [CTxOut(mu.value - STEP_FEE, d)]), 0, U, "withdraw_fee", self.hot_key)
+                self.accept(wtx, "withdraw of a merged unvault output 1/1")
+                self.measure("GSR merge", "withdraw", wtx)
+            ptx = self.keyed_all(self.tx([(x, DELAY) for x in pus], [CTxOut(x.value - STEP_FEE, d) for x in pus]),
+                                 U, "withdraw_fee", self.hot_key)
+            self.accept(ptx, f"paired withdraw {n}/{n}")
+            self.measure("GSR paired", "withdraw", ptx)
+
     def run_test(self):
         self.setup_wallet()
         self.activate()
         assert NUMS == bytes.fromhex("50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0")
         self.test_fixed_template()
-        self.test_indexed_output()
         self.test_gsr_vault()
         self.test_rate_limited_wallet()
+        self.test_merge()
         if self.options.measure:
             os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
             with open(RESULTS, "w") as f:

@@ -33,8 +33,7 @@ def path_total(construction, path, setup_from=None):
 
 rows = []
 for label, cons, note in [
-    ("GSR fixed template", "GSR fixed template", "CTV-like"),
-    ("GSR indexed output", "GSR indexed output", "TXHASH-like"),
+    ("GSR fixed template", "GSR fixed template", "Wang's TXHASH vault on 0xC2"),
     ("GSR full", "GSR full", "all features"),
     ("GSR full, fees from inside", "GSR full (self-funded)", "1/1 shapes"),
 ]:
@@ -60,15 +59,55 @@ out.append("Varops are exact, from the node's interpreter (`tools/varops_meter`)
 out.append("| Construction | Step | Shape | WU | Varops | Budget | Share |")
 out.append("|---|---|---|---:|---:|---:|---:|")
 seen = set()
+SERIES = ("GSR merge", "GSR paired")   # tabulated by coin count below
 for m in M:
     key = (m["construction"], m["step"], m["shape"])
     if key in seen or (m["step"] == "setup" and m["construction"] != "GSR full"):
+        continue
+    if m["construction"] in SERIES and m["step"] in ("trigger", "recover", "withdraw"):
         continue
     seen.add(key)
     share = f"{100 * m['budget_share']:.1f}%" if m["budget"] else "–"
     budget = f"{m['budget']:,}" if m["budget"] else "–"
     cons = "any (P2TR key path)" if m["step"] == "setup" else m["construction"]
     out.append(f"| {cons} | {m['step']} | {m['shape']} | {m['weight']:,} | {m['varops']:,} | {budget} | {share} |")
+
+
+def series(construction, step):
+    """{n: measurement} keyed by input count."""
+    return {int(m["shape"].split("/")[0]): m for m in M if m["construction"] == construction and m["step"] == step}
+
+
+mt, pt = series("GSR merge", "trigger"), series("GSR paired", "trigger")
+mr, pr = series("GSR merge", "recover"), series("GSR paired", "recover")
+mw, pw = get("GSR merge", "withdraw"), series("GSR paired", "withdraw")
+single = get("GSR merge (single-coin leaf)", "trigger")
+single_rec = get("GSR merge (single-coin leaf)", "recover")
+merge_rows = []
+for n in sorted(mt):
+    # A merge vault moves or recovers one coin with its single-coin leaves.
+    merged_move = (single if n == 1 else mt[n])["weight"] + mw["weight"]
+    paired_move = pt[n]["weight"] + pw[n]["weight"]
+    merged_rec = (single_rec if n == 1 else mr[n])["weight"]
+    merge_rows.append((n, merged_move, paired_move, merged_rec, pr[n]["weight"],
+                       mt[n]["budget_share"], mr[n]["budget_share"]))
+
+out.append("\n## Merging n vault coins (bounded same-vault merge, bound 16)\n")
+out.append("Every step pays its fee from inside (1 output per merge, n per paired batch). "
+           "\"To a destination\" is trigger + withdraw. Recovery uses the watchtower-key leaves. "
+           "For n = 1 the merge vault uses its single-coin leaves, one tree level deeper than in the "
+           "plain vault; the budget shares are those of the merge leaves.\n")
+out.append("| n | To a destination: merged | paired | saving | Recovery: merged | paired | saving | Merge trigger budget share | Merge recovery budget share |")
+out.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+for n, mm, pm, mrw, prw, ts, rs in merge_rows:
+    out.append(f"| {n} | {mm:,} | {pm:,} | {100 * (pm - mm) / pm:.0f}% | {mrw:,} | {prw:,} | "
+               f"{100 * (prw - mrw) / prw:.0f}% | {100 * ts:.1f}% | {100 * rs:.1f}% |")
+lo, hi = min(mt), max(mt)
+per_coin = lambda s: (s[hi]["weight"] - s[lo]["weight"]) / (hi - lo)  # noqa: E731
+out.append(f"\nPer extra coin: merged trigger {per_coin(mt):.0f} WU, paired trigger {per_coin(pt):.0f} WU, "
+           f"paired withdraw {per_coin(pw):.0f} WU (merged withdraw stays {mw['weight']} WU); "
+           f"merged recovery {per_coin(mr):.0f} WU, paired recovery {per_coin(pr):.0f} WU. "
+           f"Single-coin trigger from a merge vault: {single['weight']} WU (the extra leaves add one tree level).\n")
 
 out.append("\n## Must-reject cases (all rejected by the node unless marked)\n")
 out.append("| Case | Node result |")

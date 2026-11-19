@@ -2,17 +2,18 @@
 
 Four constructions:
 
-* FixedTemplateVault -- CTV-like. Each covenant leaf hashes a TemplateHash-like
+* FixedTemplateVault -- every covenant step is a template: the leaf hashes an
   OP_TX selection (version, locktime, counts, sequences, outputs, input index,
-  annex). Ported from feature_tapscript_v2_op_tx_vaults.py chapter 1.
-* IndexedOutputVault -- the output at the current input's index keeps the whole
-  input amount and has a fixed scriptPubKey; fee inputs and change are free.
-  Ported from chapter 2 of the same test.
+  annex) and compares it with a constant. The same construction as Wang's TXHASH
+  vault, used to calibrate against his numbers.
 * GsrVault -- the full vault: hot-key trigger, withdrawal destination carried in
   the unvault output's internal key (DATATWEAK), CSV withdrawal, recovery from
   the vault and from the unvault output, fees from inside bounded by max_fee,
   partial withdrawal with a forced revault, and CURRENT-index pairing so batched
   triggers cannot be half-spent.
+* MergeVault -- GsrVault plus leaves that spend up to `bound` coins of the vault
+  into one output (trigger or recovery): each input sums the inputs that share its
+  scriptPubKey, anchored at a member's index.
 * RateLimitedWallet -- at most X sats per period, state (period start, spent)
   carried in the internal key with DATATWEAK; recovery leaf as in GsrVault.
 
@@ -27,22 +28,33 @@ from test_framework.script import (
     LEAF_VERSION_0XC2,
     OP_0,
     OP_ADD,
+    OP_CALLMACRO,
     OP_CAT,
     OP_CHECKSEQUENCEVERIFY,
     OP_CHECKSIG,
     OP_CHECKSIGVERIFY,
+    OP_DEPTH,
     OP_DROP,
     OP_DUP,
+    OP_ENDIF,
     OP_EQUAL,
     OP_EQUALVERIFY,
+    OP_FROMALTSTACK,
+    OP_GREATERTHAN,
+    OP_GREATERTHANOREQUAL,
+    OP_IF,
     OP_LESSTHAN,
     OP_LESSTHANOREQUAL,
+    OP_MACRO,
+    OP_MUL,
     OP_OVER,
+    OP_PICK,
     OP_ROLL,
     OP_ROT,
     OP_SHA256,
     OP_SUB,
     OP_SWAP,
+    OP_TOALTSTACK,
     OP_TUCK,
     OP_TWEAKADD,
     OP_TX,
@@ -82,12 +94,16 @@ SEL_IN_SPK = selector(inputs=CURRENT, in_fields=IN_SPK)
 SEL_INTERNAL_KEY = selector(context=CURRENT_INTERNAL_KEY)
 SEL_TAPTREE_ROOT = selector(context=CURRENT_TAPTREE_ROOT)
 SEL_LOCKTIME = selector(globals_=TX_LOCKTIME)
-# TemplateHash-like: 00 57 03 22 20 03 (see bip-unknown-optx.md "TemplateHash-like Commitment").
+# TemplateHash-like: 00 57 03 22 20 03.
 SEL_TEMPLATE = selector(
     globals_=COLLATE | TX_VERSION | TX_LOCKTIME | INPUT_TOTAL_COUNT | OUTPUT_TOTAL_COUNT,
     context=CURRENT_INPUT_INDEX | CURRENT_TAPROOT_ANNEX,
     inputs=ALL, outputs=ALL, in_fields=IN_SEQUENCE, out_fields=OUT_AMOUNT | OUT_SPK,
 )
+# <m> -> [spk] of input m
+SEL_IN_SINGLE_SPK = selector(inputs=SINGLE, in_fields=IN_SPK)
+# [a0 s0 a1 s1 ...]: amount and scriptPubKey of every input
+SEL_IN_ALL_AMOUNT_SPK = selector(inputs=ALL, in_fields=IN_AMOUNT | IN_SPK)
 # The pre-fix pairing used by the half-spend negative control: current input, output 0.
 SEL_IN_CUR_OUT_SINGLE = selector(inputs=CURRENT, outputs=SINGLE, in_fields=IN_AMOUNT, out_fields=OUT_AMOUNT | OUT_SPK)
 assert SEL_TEMPLATE.hex() == "005703222003"
@@ -122,11 +138,6 @@ def csv_blocks(n):
 
 def sha256(b):
     return hashlib.sha256(b).digest()
-
-
-def tagged(tag, msg):
-    t = sha256(tag.encode())
-    return sha256(t + t + msg)
 
 
 # --- Fragments ------------------------------------------------------------------
@@ -164,7 +175,7 @@ def leaf_witness(tap, leaf, args=()):
     return [*args, bytes(tap.leaves[leaf].script), control_block(tap, leaf)]
 
 
-# --- 1. Fixed template (CTV-like) ------------------------------------------------
+# --- 1. Fixed template ---------------------------------------------------------
 def template_hash(version, locktime, sequences, outputs, input_index=0, annex=b""):
     """SHA256 of the SEL_TEMPLATE collation."""
     pre = version.to_bytes(4, "little") + locktime.to_bytes(4, "little")
@@ -193,7 +204,6 @@ class FixedTemplateVault:
 
     def __init__(self, *, hot, cold_spk, change_spk, vault_amount, change_amount, delay, seq=0xFFFFFFFD):
         from test_framework.messages import CTxOut
-        self.hot, self.delay, self.amount = hot, delay, vault_amount
         self.cold_out = CTxOut(vault_amount, cold_spk)
         self.hot_leaf = hot_key_leaf(delay, hot)
         self.cold_leaf = template_leaf(template_hash(2, 0, [seq, seq], [self.cold_out]))
@@ -207,25 +217,7 @@ class FixedTemplateVault:
         self.vault_tap = taproot_construct(NUMS, [("vault", self.vault_leaf, LEAF_VERSION_0XC2)])
 
 
-# --- 2. Indexed output -------------------------------------------------------------
-def indexed_output_leaf(next_spk):
-    """The output at the current index carries the whole input amount to next_spk."""
-    return CScript([SEL_PAIR, OP_TX, next_spk, OP_EQUALVERIFY, OP_EQUAL])
-
-
-class IndexedOutputVault:
-    def __init__(self, *, hot, cold_spk, delay):
-        self.hot_leaf = hot_key_leaf(delay, hot)
-        self.cold_leaf = indexed_output_leaf(cold_spk)
-        self.unvault_tap = taproot_construct(NUMS, [
-            ("hot", self.hot_leaf, LEAF_VERSION_0XC2),
-            ("cold", self.cold_leaf, LEAF_VERSION_0XC2),
-        ])
-        self.vault_leaf = indexed_output_leaf(self.unvault_tap.scriptPubKey)
-        self.vault_tap = taproot_construct(NUMS, [("vault", self.vault_leaf, LEAF_VERSION_0XC2)])
-
-
-# --- 3. Full GSR vault ---------------------------------------------------------------
+# --- 2. Full GSR vault ---------------------------------------------------------------
 # Fee rule: a path that anyone may take (recover, withdraw) keeps the whole input
 # amount at its paired output, so its fee comes from other inputs. Paying the fee
 # from inside, up to max_fee, needs a key: the hot key for trigger, partial and
@@ -314,7 +306,7 @@ def partial_trigger_leaf(hot, unvault_root, max_fee, cooldown):
 
 class GsrVault:
     def __init__(self, *, hot, watch, cold_spk, delay, max_fee, cooldown):
-        self.hot, self.cold_spk, self.delay, self.max_fee, self.cooldown = hot, cold_spk, delay, max_fee, cooldown
+        self.hot, self.cold_spk, self.max_fee, self.cooldown = hot, cold_spk, max_fee, cooldown
         self.withdraw_leaf = withdraw_leaf(delay)
         self.withdraw_fee_leaf = withdraw_fee_leaf(delay, hot, max_fee)
         self.recover_leaf = recover_leaf(cold_spk)
@@ -349,6 +341,135 @@ class WeakPairingVault(GsrVault):
         self.trigger_leaf = trigger_leaf(self.hot, self.unvault_root, self.max_fee, self.cooldown,
                                          out_selector=SEL_IN_CUR_OUT_SINGLE, out_operand=0)
         self.vault_tap = taproot_construct(NUMS, [("trigger", self.trigger_leaf, LEAF_VERSION_0XC2)])
+
+
+# --- 3. Bounded same-vault merge ----------------------------------------------------
+# Several coins of one vault spend into ONE output. Every coin of a vault has the
+# same scriptPubKey, so each merging input can find its siblings itself: it sums the
+# amounts of all inputs with its own scriptPubKey and requires the merge output to
+# hold that sum. Each input's check alone keeps the whole group's value in that
+# output, whatever leaves the other inputs run.
+#
+# The merge output sits at index m, and input m must itself be a group member (the
+# anchor). That keeps every output claimed by at most one contract: a coin of
+# another contract pairs only with the output at its own index, which is never a
+# member's index, and two groups never share an anchor. Without the anchor a merge
+# could claim another coin's paired output and let that coin's value go to fees
+# (WeakMergeVault, the negative control).
+#
+# Script has no loops, so the scan is `bound` guarded copies of one step, stored
+# once as a macro. The witness item count is pinned with OP_DEPTH, so the guard
+# knows exactly how many stack items are input records, and after the scan none
+# may be left: a transaction with more than `bound` inputs fails.
+
+def _compact_size(n):
+    assert n < 253
+    return bytes([n])
+
+
+def repeat_macro(step_ops, count):
+    """(declarations, references): the references unroll to `count` copies of step_ops.
+
+    Body 0 is the step, body k the step 2^k times (two references to body k-1),
+    and the main script references the bodies of count's set bits.
+    """
+    assert count >= 1
+    bodies = [bytes(CScript(step_ops))]
+    while 1 << len(bodies) <= count:
+        k = len(bodies) - 1
+        bodies.append(bytes([OP_CALLMACRO, k, OP_CALLMACRO, k]))
+    decls = b"".join(bytes([OP_MACRO]) + _compact_size(len(b)) + b for b in bodies)
+    refs = b"".join(bytes([OP_CALLMACRO, k]) for k in range(len(bodies)) if count >> k & 1)
+    return decls, refs
+
+
+def assemble(decls, *parts):
+    """A committed script: macro declarations, then the main script from op lists and raw references."""
+    return CScript(decls + b"".join(p if isinstance(p, bytes) else bytes(CScript(p)) for p in parts))
+
+
+# [.. a s acc] -> [.. acc + a·(s == my)] while input records remain above [o_amt],
+# with `my` (this input's scriptPubKey) on the altstack.
+MERGE_STEP = [
+    OP_DEPTH, 2, OP_GREATERTHAN, OP_IF,
+    OP_SWAP, OP_FROMALTSTACK, OP_DUP, OP_TOALTSTACK, OP_EQUAL,   # [a acc eq]
+    OP_ROT, OP_MUL, OP_ADD,                                      # [acc']
+    OP_ENDIF,
+]
+
+
+def _pin_witness(count):
+    return [OP_DEPTH, count, OP_EQUALVERIFY]
+
+
+def merge_sum(bound, anchor=True):
+    """(declarations, pre, refs, post): [m T] -> [o_amt sum].
+
+    Output m pays T; with `anchor`, input m has this input's scriptPubKey; sum is the
+    total of all inputs with this input's scriptPubKey; at most `bound` inputs.
+    """
+    decls, refs = repeat_macro(MERGE_STEP, bound)
+    # OP_TX reads m as a number and accepts trailing zero bytes, and signatures do not
+    # commit to the witness, so a relayer could pad m and inflate the weight. m + 0 is
+    # minimal, so requiring m == m + 0 fixes its encoding.
+    pre = [OP_OVER, OP_DUP, OP_0, OP_ADD, OP_EQUALVERIFY]                   # [m T]
+    pre += [SEL_IN_SPK, OP_TX, OP_DUP, OP_TOALTSTACK]                      # [m T my]
+    pre += [2, OP_PICK, SEL_IN_SINGLE_SPK, OP_TX, OP_EQUALVERIFY] if anchor else [OP_DROP]  # [m T]
+    pre += [
+        OP_SWAP, SEL_OUT_SINGLE, OP_TX,                                     # [T o_amt o_spk]
+        OP_ROT, OP_EQUALVERIFY,                                             # [o_amt]
+        SEL_IN_ALL_AMOUNT_SPK, OP_TX, OP_0,                                 # [o_amt a0 s0 .. acc]
+    ]
+    post = [OP_DEPTH, 2, OP_EQUALVERIFY]                                    # [o_amt sum]
+    return decls, pre, refs, post
+
+
+def merge_trigger_leaf(hot, unvault_root, max_fee, cooldown, bound, anchor=True):
+    """# witness: <m> <d> <sig>. Output m is the unvault output for d and holds the
+    group's total less at most max_fee."""
+    decls, pre, refs, post = merge_sum(bound, anchor)
+    head = [*_pin_witness(3), hot, OP_CHECKSIGVERIFY, *_cooldown(cooldown),  # [m d]
+            *unvault_spk_fragment(unvault_root)]                            # [m spkU]
+    return assemble(decls, head + pre, refs, post + [OP_SWAP, *max_fee_check(max_fee)])
+
+
+def merge_recover_leaf(cold_spk, bound, anchor=True):
+    """# witness: <m>. Output m pays cold_spk the group's whole total."""
+    decls, pre, refs, post = merge_sum(bound, anchor)
+    return assemble(decls, [*_pin_witness(1), cold_spk] + pre, refs, post + [OP_GREATERTHANOREQUAL])
+
+
+def merge_recover_fee_leaf(cold_spk, watch, max_fee, bound):
+    """# witness: <m> <sig>. As merge_recover; the watchtower key pays up to max_fee from inside."""
+    decls, pre, refs, post = merge_sum(bound)
+    head = [*_pin_witness(2), watch, OP_CHECKSIGVERIFY, cold_spk]
+    return assemble(decls, head + pre, refs, post + [OP_SWAP, *max_fee_check(max_fee)])
+
+
+class MergeVault(GsrVault):
+    """GsrVault plus three merge leaves; the single-coin leaves sit one level deeper."""
+
+    def __init__(self, *, bound=16, anchor=True, **kw):
+        super().__init__(**kw)
+        self.merge_trigger_leaf = merge_trigger_leaf(self.hot, self.unvault_root, self.max_fee, self.cooldown, bound, anchor)
+        self.merge_recover_leaf = merge_recover_leaf(self.cold_spk, bound, anchor)
+        self.merge_recover_fee_leaf = merge_recover_fee_leaf(self.cold_spk, kw["watch"], self.max_fee, bound)
+        self.vault_tap = taproot_construct(NUMS, [
+            [("trigger", self.trigger_leaf, LEAF_VERSION_0XC2),
+             [("partial", self.partial_leaf, LEAF_VERSION_0XC2),
+              [("recover", self.recover_leaf, LEAF_VERSION_0XC2),
+               ("recover_fee", self.recover_fee_leaf, LEAF_VERSION_0XC2)]]],
+            [("merge_trigger", self.merge_trigger_leaf, LEAF_VERSION_0XC2),
+             [("merge_recover", self.merge_recover_leaf, LEAF_VERSION_0XC2),
+              ("merge_recover_fee", self.merge_recover_fee_leaf, LEAF_VERSION_0XC2)]],
+        ])
+
+
+class WeakMergeVault(MergeVault):
+    """Negative control: the merge leaves without the anchor check."""
+
+    def __init__(self, **kw):
+        super().__init__(anchor=False, **kw)
 
 
 # --- 4. Rate-limited wallet ----------------------------------------------------------
@@ -410,7 +531,7 @@ def rl_new_period_leaf(hot, limit, period):
 
 class RateLimitedWallet:
     def __init__(self, *, hot, watch, cold_spk, limit, period, max_fee):
-        self.limit, self.period = limit, period
+        self.period = period
         self.spend_leaf = rl_spend_leaf(hot, limit)
         self.new_period_leaf = rl_new_period_leaf(hot, limit, period)
         # A spending wallet that anyone could push to cold storage would be a
