@@ -3,10 +3,11 @@
 A Bitcoin vault built from Tapleaf 0xC2 (GSR) opcodes, run on regtest against
 jmoik/bitcoin `gsr` @ ad6c16f and measured on the transaction shapes of
 [Wang 2026](https://github.com/Skyler-Cloud/Bitcoin-Vault-Comparison)
-([summary](https://www.dci.mit.edu/posts/bitcoin-vault-comparison)).
+([summary](https://www.dci.mit.edu/posts/bitcoin-vault-comparison),
+[bitcoindev thread](https://groups.google.com/g/bitcoindev/c/Tv4k9kK5KYA)).
 
-- A template vault, the same construction as Wang's TXHASH vault, reproduces his
-  numbers to within 14 WU.
+- A template vault, the same construction as Wang's TXHASH vault, reproduces the
+  report's numbers to within 14 WU.
 - The full GSR vault costs 3.1% (hot) and 4.3% (cold) more than CCV. For that it
   forces a revault on partial withdrawals and can pay fees from inside the vault, which
   CCV cannot.
@@ -66,7 +67,7 @@ Scripts: [gsr_vault.py](gsr_vault.py). Tests: [test/feature_gsr_vault.py](test/f
 
 Setup + trigger + hot (or cold) spend, in WU, on Wang's shapes: setup 1/1, trigger 2/2
 (vault and fee input; unvault and change), hot and cold 2/1. Wang's figures are copied
-from his report.
+from the report.
 
 | Construction | Hot | Cold | |
 |---|---:|---:|---|
@@ -80,12 +81,12 @@ from his report.
 | **GSR full vault** | **2,254** | **2,270** | +3.1% / +4.3% over CCV |
 | CAT (Purrfect) | 3,011 | 2,888 | Wang |
 
-- **Calibration.** Wang's TXHASH vault is his CTV vault with each `OP_CTV` replaced by a
+- **Calibration.** Wang's TXHASH vault is the report's CTV vault with each `OP_CTV` replaced by a
   TXHASH check. The GSR fixed template is the same construction. The gap, +8 WU hot and
   +14 WU cold, is the 7-byte longer template check (a 6-byte selector plus
   `OP_SHA256`), once on the hot path and twice on the cold path.
 - **The gap to CCV.** Rebuilding Wang's shapes from the pymatt CCV vault scripts gives
-  his totals exactly, split as trigger 1,017, hot 725, cold 716. GSR pays +56 WU at
+  the report's totals exactly, split as trigger 1,017, hot 725, cold 716. GSR pays +56 WU at
   trigger, mostly the 71-byte fragment that computes the key tweaks CCV does inside the
   opcode, and +37 WU at recovery, from a control block one level deeper.
 - **What the bytes buy.** The partial withdrawal forces a revault (TXHASH cannot), fees
