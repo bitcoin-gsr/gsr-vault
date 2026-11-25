@@ -1,0 +1,250 @@
+# GSR vault leaves (Tapleaf 0xC2). gsrc.py compiles them with `gsr schedule` and `gsr compress`.
+#
+#   leaf NAME(constants)                 a tapscript; its constants are written $name; key:32 has 32 bytes
+#   fn NAME(a b $c) -> r                 a function, inlined: a and b are values, $c is a constant
+#   part NAME(constants), use NAME($c)   shared lines of leaves
+#
+#   in / out                             the stack before and after, bottom to top; `| a b` is the altstack,
+#                                        b on top. The first `in` is the witness. Extra items fail the leaf.
+#   r = a b : INSTRUCTIONS               takes a and b from the stack and leaves r; `= a b :` leaves nothing
+#   r s = tx FIELD FIELD                 one OP_TX call; r and s get the fields in the order listed here
+#   r = NAME(a $c)                       a function call; a constant passed for a value is pushed
+#   asm ...                              literal instructions, for what cannot be scheduled
+#   repeat N ... end                     N copies, stored as macros by `gsr compress`
+#
+# Lines name values; they do not say in which order the script computes them. The scheduler picks an
+# order, so a signature check written first may run last. Every check runs in any case.
+#
+# in.X and out.X are the current input and the output at its index, in[m] and out[m] those at the index
+# held by the value m, in[*] and out[*] all of them.
+
+# --- functions ----------------------------------------------------------------------
+
+# The data tweak: d is committed in the internal key K = N + sha256(d)·G. N = lift_x(sha256(""))
+# has no known discrete logarithm and is fixed, so the hash need not commit to it.
+fn datatweak(d) -> k
+  n = : 0 SHA256
+  t = d : SHA256
+  k = t n : TWEAKADD
+
+# BIP 341 output key scriptPubKey of internal key k and tree root r.
+fn p2tr(k r) -> spk
+  prefix = : 'TapTweak' SHA256 DUP CAT
+  data = k r : CAT
+  t = prefix data : CAT SHA256
+  q = t k : TWEAKADD
+  v1 = : 0x5120
+  spk = v1 q : CAT
+
+fn signed(sig $key)
+  = sig : $key CHECKSIGVERIFY
+
+fn after($blocks)
+  = : $blocks CHECKSEQUENCEVERIFY DROP
+
+# in <= out + max_fee
+fn fee_at_most(ain aout $max_fee) -> ok
+  bound = aout : $max_fee ADD
+  ok = ain bound : LESSTHANOREQUAL
+
+# --- fixed template ------------------------------------------------------------------
+
+leaf template(hash:32)
+  in
+  out ok
+  t = tx collate version locktime n_in in[*].sequence n_out out[*].amount out[*].spk index annex
+  ok = t : SHA256 $hash EQUAL
+
+leaf hot_key(hot:32 delay)
+  in sig
+  out delay
+  signed(sig $hot)
+  delay = : $delay CHECKSEQUENCEVERIFY          # leaves the delay, which is true
+
+# --- vault: recover, withdraw, trigger -------------------------------------------------
+
+# The paired output pays the recovery address the whole input. cold_hash is the SHA256 of its scriptPubKey.
+leaf recover(cold_hash:32)
+  in
+  out ok
+  ain aout to = tx in.amount out.amount out.spk
+  = to : SHA256 $cold_hash EQUALVERIFY
+  ok = ain aout : LESSTHANOREQUAL
+
+# The watchtower pays up to max_fee from inside.
+leaf recover_fee(cold_hash:32 watch:32 max_fee)
+  in sig
+  out ok
+  signed(sig $watch)
+  ain aout to = tx in.amount out.amount out.spk
+  = to : SHA256 $cold_hash EQUALVERIFY
+  ok = fee_at_most(ain aout $max_fee)
+
+# After the delay the paired output pays d the whole input; d is in this output's internal key.
+leaf withdraw(delay)
+  in
+  out ok
+  after($delay)
+  ain aout d key = tx in.amount out.amount out.spk internal_key
+  k = datatweak(d)
+  = k key : EQUALVERIFY
+  ok = ain aout : LESSTHANOREQUAL
+
+# The hot key pays up to max_fee from inside.
+leaf withdraw_fee(delay hot:32 max_fee)
+  in sig
+  out ok
+  signed(sig $hot)
+  after($delay)
+  ain aout d key = tx in.amount out.amount out.spk internal_key
+  k = datatweak(d)
+  = k key : EQUALVERIFY
+  ok = fee_at_most(ain aout $max_fee)
+
+# The paired output is the unvault output for d.
+leaf trigger(hot:32 unvault_root:32 max_fee cooldown)
+  in d sig
+  out ok
+  signed(sig $hot)
+  after($cooldown)
+  ain aout to = tx in.amount out.amount out.spk
+  k = datatweak(d)
+  u = p2tr(k $unvault_root)
+  = to u : EQUALVERIFY
+  ok = fee_at_most(ain aout $max_fee)
+
+# Output i unvaults, output i + input_count revaults to this scriptPubKey. Index i + n is unique
+# to input i, so no two inputs can claim one revault output.
+leaf partial(hot:32 unvault_root:32 max_fee cooldown)
+  in d sig
+  out ok
+  signed(sig $hot)
+  after($cooldown)
+  n_in ain aout to i = tx n_in in.amount out.amount out.spk index
+  k = datatweak(d)
+  u = p2tr(k $unvault_root)
+  = to u : EQUALVERIFY
+  j = n_in i : ADD
+  my_spk revault revault_spk = tx in.spk out[j].amount out[j].spk
+  = revault_spk my_spk : EQUALVERIFY
+  total_out = aout revault : ADD
+  ok = fee_at_most(ain total_out $max_fee)
+
+# --- merge: several coins of one vault into output m ------------------------------------
+
+# OP_TX accepts trailing zero bytes in m and no signature commits to the witness, so a relayer
+# could pad m and make the transaction heavier. m + 0 is minimal.
+fn minimal(m)
+  same = m : 0 ADD
+  = m same : EQUALVERIFY
+
+# Output m holds `merged` and pays `to`; input m has this scriptPubKey (the anchor).
+fn anchored(m) -> my_spk merged to
+  minimal(m)
+  my_spk = tx in.spk
+  anchor merged to = tx in[m].spk out[m].amount out[m].spk
+  = anchor my_spk : EQUALVERIFY
+
+leaf merge_trigger(hot:32 unvault_root:32 max_fee cooldown bound)
+  asm DEPTH 3 EQUALVERIFY          # exactly three witness items: a relayer could add pairs, read as input records
+  in m d sig
+  out | cap my_spk
+  signed(sig $hot)
+  after($cooldown)
+  k = datatweak(d)
+  u = p2tr(k $unvault_root)
+  my_spk merged to = anchored(m)
+  = to u : EQUALVERIFY
+  cap = merged : $max_fee ADD
+  use pay_inputs($bound)
+
+leaf merge_recover(cold_hash:32 bound)
+  asm DEPTH 1 EQUALVERIFY
+  in m
+  out | cap my_spk
+  my_spk cap to = anchored(m)
+  = to : SHA256 $cold_hash EQUALVERIFY
+  use pay_inputs($bound)
+
+leaf merge_recover_fee(cold_hash:32 watch:32 max_fee bound)
+  asm DEPTH 2 EQUALVERIFY
+  in m sig
+  out | cap my_spk
+  signed(sig $watch)
+  my_spk merged to = anchored(m)
+  = to : SHA256 $cold_hash EQUALVERIFY
+  cap = merged : $max_fee ADD
+  use pay_inputs($bound)
+
+# From `| cap my_spk`: subtracts the amount of every input with scriptPubKey my_spk from cap, and OP_SUB fails below
+# zero. Leaves my_spk, which is true. With more than `bound` inputs, records are left over and the leaf fails.
+part pay_inputs(bound)
+  asm tx in[*].amount in[*].spk ; FROMALTSTACK FROMALTSTACK   # a0 s0 .. an sn my_spk cap
+  repeat $bound
+    asm DEPTH 2 EQUAL NOTIF
+    in a s my_spk left
+    out my_spk left2
+    same = s my_spk : EQUAL
+    v = a same : MUL
+    left2 = left v : SUB
+    asm ENDIF
+  end
+  asm DROP
+
+# --- rate-limited wallet: what may still be spent in this period is in the internal key ---
+
+# The paired output is this wallet with `left`.
+fn successor(left root) -> spk
+  k = datatweak(left)
+  spk = p2tr(k root)
+
+# left2 = left - (in - out). OP_SUB fails below zero, so at most `left` is spent. A deposit must go to the
+# address with `left` = limit: nothing here caps the first `left`.
+leaf rl_spend(hot:32)
+  in left sig
+  out ok
+  signed(sig $hot)
+  ain aout to key root = tx in.amount out.amount out.spk internal_key root
+  k = datatweak(left)
+  = k key : EQUALVERIFY
+  left2 = left ain aout : SUB SUB
+  next_spk = successor(left2 root)
+  ok = next_spk to : EQUAL
+
+# An output `period` blocks old starts a new period, whatever was spent before.
+leaf rl_new_period(hot:32 limit period)
+  in sig
+  out period
+  signed(sig $hot)
+  ain aout to root = tx in.amount out.amount out.spk root
+  limit = : $limit
+  left = limit ain aout : SUB SUB
+  next_spk = successor(left root)
+  = next_spk to : EQUALVERIFY
+  period = : $period CHECKSEQUENCEVERIFY        # leaves the period, which is true
+
+# --- negative controls (tests only) -------------------------------------------------------
+
+# trigger pairing with output 0 instead of the current index
+leaf weak_trigger(hot:32 unvault_root:32 max_fee cooldown)
+  in d sig
+  out ok
+  signed(sig $hot)
+  after($cooldown)
+  zero = : 0                                    # an index is a value
+  ain aout to = tx in.amount out[zero].amount out[zero].spk
+  k = datatweak(d)
+  u = p2tr(k $unvault_root)
+  = to u : EQUALVERIFY
+  ok = fee_at_most(ain aout $max_fee)
+
+# merge_recover without the anchor
+leaf weak_merge_recover(cold_hash:32 bound)
+  asm DEPTH 1 EQUALVERIFY
+  in m
+  out | cap my_spk
+  minimal(m)
+  my_spk = tx in.spk
+  cap to = tx out[m].amount out[m].spk
+  = to : SHA256 $cold_hash EQUALVERIFY
+  use pay_inputs($bound)

@@ -26,8 +26,8 @@ def get(construction, step):
     raise KeyError((construction, step))
 
 
-def path_total(construction, path, setup_from=None):
-    steps = [get(setup_from or construction, "setup"), get(construction, "trigger"), get(construction, path)]
+def path_total(construction, path):
+    steps = [get(construction, step) for step in ("setup", "trigger", path)]
     return sum(s["weight"] for s in steps), steps
 
 
@@ -56,6 +56,9 @@ out.append("\n## Per-transaction measurements\n")
 out.append("Varops are exact, from the node's interpreter (`tools/varops_meter`). Budget is the transaction's "
            "BIP 440 budget: 10,000 × the weight of its participating inputs and shared data, less 500,000 per "
            "0xC2 script-path input. Key-path fee inputs fund nothing.\n")
+tight, tightest = max((v / (10_000 * (50 + w)), f"{m['construction']}, {m['step']}") for m in M
+                      for v, w, c2 in zip(m["varops_inputs"], m["witness_sizes"], m["spends_0xc2"]) if c2)
+out.append(f"Under a per-input budget of 10,000 × (50 + witness bytes), the tightest input uses {100 * tight:.1f}% ({tightest}).\n")
 out.append("| Construction | Step | Shape | WU | Varops | Budget | Share |")
 out.append("|---|---|---|---:|---:|---:|---:|")
 seen = set()

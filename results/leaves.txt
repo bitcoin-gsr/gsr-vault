@@ -1,0 +1,482 @@
+### hot_key
+; 37 bytes = declarations (0, 0 bytes) + main script (37 bytes)
+main @0
+       0  <32B>
+      33  CHECKSIGVERIFY
+      34  144
+      36  CHECKSEQUENCEVERIFY
+
+### template
+; 43 bytes = declarations (0, 0 bytes) + main script (43 bytes)
+main @0
+       0  3436544481024
+       7  TX
+       8  SHA256
+       9  <32B>
+      42  EQUAL
+
+### recover
+; 44 bytes = declarations (0, 0 bytes) + main script (44 bytes)
+main @0
+       0  3315999965184
+       7  TX
+       8  SHA256
+       9  <32B>
+      42  EQUALVERIFY
+      43  LESSTHANOREQUAL
+
+### recover_fee
+; 83 bytes = declarations (0, 0 bytes) + main script (83 bytes)
+main @0
+       0  <32B>
+      33  CHECKSIGVERIFY
+      34  3315999965184
+      41  TX
+      42  SHA256
+      43  <32B>
+      76  EQUALVERIFY
+      77  100000
+      81  ADD
+      82  LESSTHANOREQUAL
+
+### withdraw
+; 19 bytes = declarations (0, 0 bytes) + main script (19 bytes)
+main @0
+       0  3316002062336
+       7  TX
+       8  SWAP
+       9  SHA256
+      10  0
+      11  SHA256
+      12  TWEAKADD
+      13  EQUALVERIFY
+      14  LESSTHANOREQUAL
+      15  144
+      17  CHECKSEQUENCEVERIFY
+      18  DROP
+
+### withdraw_fee
+; 58 bytes = declarations (0, 0 bytes) + main script (58 bytes)
+main @0
+       0  <32B>
+      33  CHECKSIGVERIFY
+      34  3316002062336
+      41  TX
+      42  SWAP
+      43  SHA256
+      44  0
+      45  SHA256
+      46  TWEAKADD
+      47  EQUALVERIFY
+      48  100000
+      52  ADD
+      53  LESSTHANOREQUAL
+      54  144
+      56  CHECKSEQUENCEVERIFY
+      57  DROP
+
+### trigger
+; 112 bytes = declarations (0, 0 bytes) + main script (112 bytes)
+main @0
+       0  3315999965184
+       7  TX
+       8  8273
+      11  2ROT
+      12  <32B>
+      45  CHECKSIGVERIFY
+      46  SHA256
+      47  0
+      48  SHA256
+      49  TWEAKADD
+      50  7737577197991387476
+      59  SHA256
+      60  DUP
+      61  CAT
+      62  OVER
+      63  <32B>
+      96  CAT
+      97  CAT
+      98  SHA256
+      99  SWAP
+     100  TWEAKADD
+     101  CAT
+     102  EQUALVERIFY
+     103  100000
+     107  ADD
+     108  LESSTHANOREQUAL
+     109  6
+     110  CHECKSEQUENCEVERIFY
+     111  DROP
+
+### partial
+; 127 bytes = declarations (0, 0 bytes) + main script (127 bytes)
+main @0
+       0  <32B>
+      33  CHECKSIGVERIFY
+      34  SHA256
+      35  0
+      36  SHA256
+      37  TWEAKADD
+      38  7737577197991387476
+      47  SHA256
+      48  DUP
+      49  CAT
+      50  OVER
+      51  <32B>
+      84  CAT
+      85  CAT
+      86  SHA256
+      87  SWAP
+      88  TWEAKADD
+      89  8273
+      92  SWAP
+      93  CAT
+      94  3316000034816
+     101  TX
+     102  2ROT
+     103  ROT
+     104  2SWAP
+     105  EQUALVERIFY
+     106  ADD
+     107  3333213388800
+     114  TX
+     115  ROT
+     116  EQUALVERIFY
+     117  ADD
+     118  100000
+     122  ADD
+     123  LESSTHANOREQUAL
+     124  6
+     125  CHECKSEQUENCEVERIFY
+     126  DROP
+
+### weak_trigger
+; 113 bytes = declarations (0, 0 bytes) + main script (113 bytes)
+main @0
+       0  0
+       1  3316033519616
+       8  TX
+       9  8273
+      12  2ROT
+      13  <32B>
+      46  CHECKSIGVERIFY
+      47  SHA256
+      48  0
+      49  SHA256
+      50  TWEAKADD
+      51  7737577197991387476
+      60  SHA256
+      61  DUP
+      62  CAT
+      63  OVER
+      64  <32B>
+      97  CAT
+      98  CAT
+      99  SHA256
+     100  SWAP
+     101  TWEAKADD
+     102  CAT
+     103  EQUALVERIFY
+     104  100000
+     108  ADD
+     109  LESSTHANOREQUAL
+     110  6
+     111  CHECKSEQUENCEVERIFY
+     112  DROP
+
+### rl_spend
+; 82 bytes = declarations (0, 0 bytes) + main script (82 bytes)
+main @0
+       0  3316006256640
+       7  TX
+       8  TOALTSTACK
+       9  2ROT
+      10  <32B>
+      43  CHECKSIGVERIFY
+      44  TUCK
+      45  SHA256
+      46  0
+      47  SHA256
+      48  TWEAKADD
+      49  EQUALVERIFY
+      50  2SWAP
+      51  SUB
+      52  SUB
+      53  SHA256
+      54  0
+      55  SHA256
+      56  TWEAKADD
+      57  7737577197991387476
+      66  SHA256
+      67  DUP
+      68  CAT
+      69  OVER
+      70  FROMALTSTACK
+      71  CAT
+      72  CAT
+      73  SHA256
+      74  SWAP
+      75  TWEAKADD
+      76  8273
+      79  SWAP
+      80  CAT
+      81  EQUAL
+
+### rl_new_period
+; 81 bytes = declarations (0, 0 bytes) + main script (81 bytes)
+main @0
+       0  <32B>
+      33  CHECKSIGVERIFY
+      34  144
+      36  CHECKSEQUENCEVERIFY
+      37  3316004159488
+      44  TX
+      45  8273
+      48  1000000
+      52  2ROT
+      53  SUB
+      54  SUB
+      55  SHA256
+      56  0
+      57  SHA256
+      58  TWEAKADD
+      59  7737577197991387476
+      68  SHA256
+      69  DUP
+      70  CAT
+      71  OVER
+      72  4
+      73  ROLL
+      74  CAT
+      75  CAT
+      76  SHA256
+      77  SWAP
+      78  TWEAKADD
+      79  CAT
+      80  EQUALVERIFY
+
+### merge_trigger
+; 176 bytes = declarations (3, 29 bytes) + main script (147 bytes)
+macro0 @0 (11 bytes)
+       2  DEPTH
+       3  2
+       4  EQUAL
+       5  NOTIF
+       6  2SWAP
+       7  3
+       8  PICK
+       9  EQUAL
+      10  MUL
+      11  SUB
+      12  ENDIF
+macro1 @13 (4 bytes)
+      15  call0
+      17  call0
+macro2 @19 (8 bytes)
+      21  call1
+      23  call1
+      25  call1
+      27  call1
+main @29
+      29  DEPTH
+      30  3
+      31  EQUALVERIFY
+      32  <32B>
+      65  CHECKSIGVERIFY
+      66  SHA256
+      67  0
+      68  SHA256
+      69  TWEAKADD
+      70  2DUP
+      71  <32B>
+     104  CAT
+     105  7737577197991387476
+     114  SHA256
+     115  DUP
+     116  CAT
+     117  SWAP
+     118  CAT
+     119  SHA256
+     120  ROT
+     121  TWEAKADD
+     122  6
+     123  CHECKSEQUENCEVERIFY
+     124  DROP
+     125  0x000000100800
+     132  TX
+     133  2OVER
+     134  3333750259712
+     141  TX
+     142  8273
+     145  5
+     146  ROLL
+     147  CAT
+     148  EQUALVERIFY
+     149  100000
+     153  ADD
+     154  TOALTSTACK
+     155  OVER
+     156  EQUALVERIFY
+     157  TOALTSTACK
+     158  0
+     159  ADD
+     160  EQUALVERIFY
+     161  0x000000200c00
+     168  TX
+     169  FROMALTSTACK
+     170  FROMALTSTACK
+     171  call2
+     173  call2
+     175  DROP
+
+### merge_recover
+; 107 bytes = declarations (3, 29 bytes) + main script (78 bytes)
+macro0 @0 (11 bytes)
+       2  DEPTH
+       3  2
+       4  EQUAL
+       5  NOTIF
+       6  2SWAP
+       7  3
+       8  PICK
+       9  EQUAL
+      10  MUL
+      11  SUB
+      12  ENDIF
+macro1 @13 (4 bytes)
+      15  call0
+      17  call0
+macro2 @19 (8 bytes)
+      21  call1
+      23  call1
+      25  call1
+      27  call1
+main @29
+      29  DEPTH
+      30  1
+      31  EQUALVERIFY
+      32  DUP
+      33  2DUP
+      34  0
+      35  ADD
+      36  EQUALVERIFY
+      37  3333750259712
+      44  TX
+      45  SHA256
+      46  <32B>
+      79  EQUALVERIFY
+      80  TOALTSTACK
+      81  0x000000100800
+      88  TX
+      89  TUCK
+      90  EQUALVERIFY
+      91  TOALTSTACK
+      92  0x000000200c00
+      99  TX
+     100  FROMALTSTACK
+     101  FROMALTSTACK
+     102  call2
+     104  call2
+     106  DROP
+
+### merge_recover_fee
+; 146 bytes = declarations (3, 29 bytes) + main script (117 bytes)
+macro0 @0 (11 bytes)
+       2  DEPTH
+       3  2
+       4  EQUAL
+       5  NOTIF
+       6  2SWAP
+       7  3
+       8  PICK
+       9  EQUAL
+      10  MUL
+      11  SUB
+      12  ENDIF
+macro1 @13 (4 bytes)
+      15  call0
+      17  call0
+macro2 @19 (8 bytes)
+      21  call1
+      23  call1
+      25  call1
+      27  call1
+main @29
+      29  DEPTH
+      30  2
+      31  EQUALVERIFY
+      32  0x000000100800
+      39  TX
+      40  ROT
+      41  DUP
+      42  3DUP
+      43  3333750259712
+      50  TX
+      51  SHA256
+      52  <32B>
+      85  EQUALVERIFY
+      86  100000
+      90  ADD
+      91  TOALTSTACK
+      92  EQUALVERIFY
+      93  0
+      94  ADD
+      95  EQUALVERIFY
+      96  TOALTSTACK
+      97  <32B>
+     130  CHECKSIGVERIFY
+     131  0x000000200c00
+     138  TX
+     139  FROMALTSTACK
+     140  FROMALTSTACK
+     141  call2
+     143  call2
+     145  DROP
+
+### weak_merge_recover
+; 105 bytes = declarations (3, 29 bytes) + main script (76 bytes)
+macro0 @0 (11 bytes)
+       2  DEPTH
+       3  2
+       4  EQUAL
+       5  NOTIF
+       6  2SWAP
+       7  3
+       8  PICK
+       9  EQUAL
+      10  MUL
+      11  SUB
+      12  ENDIF
+macro1 @13 (4 bytes)
+      15  call0
+      17  call0
+macro2 @19 (8 bytes)
+      21  call1
+      23  call1
+      25  call1
+      27  call1
+main @29
+      29  DEPTH
+      30  1
+      31  EQUALVERIFY
+      32  DUP
+      33  DUP
+      34  0
+      35  ADD
+      36  EQUALVERIFY
+      37  3298585214976
+      44  TX
+      45  SHA256
+      46  <32B>
+      79  EQUALVERIFY
+      80  TOALTSTACK
+      81  0x000000100800
+      88  TX
+      89  TOALTSTACK
+      90  0x000000200c00
+      97  TX
+      98  FROMALTSTACK
+      99  FROMALTSTACK
+     100  call2
+     102  call2
+     104  DROP
