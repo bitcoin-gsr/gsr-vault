@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# Distributed under the MIT software license, see the accompanying
-# file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """GSR vaults on regtest (jmoik/bitcoin gsr @ ad6c16f, Tapleaf 0xC2).
 
 A. Fixed template: every covenant step a template (Wang's TXHASH vault on 0xC2).
@@ -10,7 +8,7 @@ C. Rate-limited wallet: at most X sats per period.
 D. Bounded same-vault merge: up to 16 coins into one output, against paired batching,
    with a negative control.
 
-Every accepted transaction in Wang's shapes is measured: weight, and the exact
+Every accepted transaction of a path is measured: weight, and the exact
 varops per input with the transaction's budget (tools/varops_meter).
 Results go to results/measurements.json.
 """
@@ -46,6 +44,7 @@ from gsr_vault import (  # noqa: E402
     leaf_witness,
     num_bytes,
     p2tr,
+    sha256,
 )
 
 METER = os.path.join(PROJECT, "tools", "varops_meter")
@@ -101,11 +100,12 @@ class GsrVaultTest(BitcoinTestFramework):
         self.wallet_tap = taproot_construct(compute_xonly_pubkey(self.wallet_key)[0])
         self.wallet_spk = self.wallet_tap.scriptPubKey
         self.wallet_tweaked = tweak_add_privkey(self.wallet_key, self.wallet_tap.tweak)
-        self.hot_key = generate_privkey()
+        # Fixed keys give a fixed max_fee (see GsrVault), so every run compiles the same leaves.
+        self.hot_key = sha256(b"hot")
         self.hot = compute_xonly_pubkey(self.hot_key)[0]
-        self.watch_key = generate_privkey()
+        self.watch_key = sha256(b"watchtower")
         self.watch = compute_xonly_pubkey(self.watch_key)[0]
-        self.cold_spk = p2tr(compute_xonly_pubkey(generate_privkey())[0])
+        self.cold_spk = p2tr(compute_xonly_pubkey(sha256(b"cold"))[0])
         self.measurements = []
         self.rejections = []
 
@@ -318,6 +318,7 @@ class GsrVaultTest(BitcoinTestFramework):
         self.log.info("B. Full GSR vault")
         name = "GSR full"
         plan = GsrVault(hot=self.hot, watch=self.watch, cold_spk=self.cold_spk, delay=DELAY, max_fee=MAX_FEE, cooldown=COOLDOWN)
+        self.max_fee = plan.max_fee
         V = plan.vault_tap.scriptPubKey
         d = self.new_spk()                      # withdrawal destination, chosen at trigger
         U = plan.unvault_tap(d)
@@ -377,9 +378,9 @@ class GsrVaultTest(BitcoinTestFramework):
             self.cool()
             ins = [(vault, SEQ)]
             if path == "hot":
-                over = self.gsr_trigger(plan, ins, [CTxOut(vault.value - MAX_FEE - 1, U.scriptPubKey)], {0: d})
+                over = self.gsr_trigger(plan, ins, [CTxOut(vault.value - plan.max_fee - 1, U.scriptPubKey)], {0: d})
                 self.reject(over, "trigger fee above max_fee")
-                at_max = self.gsr_trigger(plan, ins, [CTxOut(vault.value - MAX_FEE, U.scriptPubKey)], {0: d})
+                at_max = self.gsr_trigger(plan, ins, [CTxOut(vault.value - plan.max_fee, U.scriptPubKey)], {0: d})
                 self.accept(at_max, "trigger fee exactly max_fee")
             trig = self.gsr_trigger(plan, ins, [CTxOut(vault.value - STEP_FEE, U.scriptPubKey)], {0: d})
             self.accept(trig, "trigger 1/1, fee from the vault")
@@ -390,7 +391,7 @@ class GsrVaultTest(BitcoinTestFramework):
                     return self.spend(self.tx([(unvault, seq)], [CTxOut(unvault.value - STEP_FEE, d)]), U, "withdraw_fee", key=self.hot_key)
                 self.early(unvault, DELAY, withdraw_fee, "withdraw fee from inside")
                 hot = withdraw_fee(DELAY)
-                bad = self.spend(self.tx([(unvault, DELAY)], [CTxOut(unvault.value - MAX_FEE - 1, d)]), U, "withdraw_fee", key=self.hot_key)
+                bad = self.spend(self.tx([(unvault, DELAY)], [CTxOut(unvault.value - plan.max_fee - 1, d)]), U, "withdraw_fee", key=self.hot_key)
                 self.reject(bad, "withdraw fee above max_fee")
                 bad = self.spend(self.tx([(unvault, DELAY)], [CTxOut(unvault.value - STEP_FEE, d)]), U, "withdraw_fee", key=generate_privkey())
                 self.reject(bad, "withdraw fee from inside without the hot key")
@@ -401,7 +402,7 @@ class GsrVaultTest(BitcoinTestFramework):
                 self.measure(name + " (self-funded)", "hot", hot)
                 self.mine(hot)
             else:
-                bad = self.spend(self.tx([(unvault, SEQ)], [CTxOut(unvault.value - MAX_FEE - 1, self.cold_spk)]), U, "recover_fee", key=self.watch_key)
+                bad = self.spend(self.tx([(unvault, SEQ)], [CTxOut(unvault.value - plan.max_fee - 1, self.cold_spk)]), U, "recover_fee", key=self.watch_key)
                 self.reject(bad, "recovery fee above max_fee")
                 bad = self.spend(self.tx([(unvault, SEQ)], [CTxOut(unvault.value - STEP_FEE, self.cold_spk)]), U, "recover_fee", key=self.hot_key)
                 self.reject(bad, "recovery fee from inside without the watchtower key")
@@ -432,7 +433,7 @@ class GsrVaultTest(BitcoinTestFramework):
         good = [CTxOut(w, U.scriptPubKey), CTxOut(CHANGE, self.wallet_spk), CTxOut(vault.value - w, V)]
         self.early(vault, COOLDOWN, lambda seq: self.gsr_trigger(plan, ins, good, {0: d}, leaf="partial", seq=seq), "partial")
         part = self.gsr_trigger(plan, ins, good, {0: d}, leaf="partial")
-        drain = MAX_FEE + 1
+        drain = plan.max_fee + 1
         bad = self.gsr_trigger(plan, ins, [good[0], good[1], CTxOut(vault.value - w - drain, V), CTxOut(drain, self.new_spk())], {0: d}, leaf="partial")
         self.reject(bad, "partial: a fourth output drains the revault by max_fee + 1")
         bad = self.gsr_trigger(plan, ins, [good[0], good[1], CTxOut(vault.value - w, self.new_spk())], {0: d}, leaf="partial")
@@ -615,7 +616,7 @@ class GsrVaultTest(BitcoinTestFramework):
 
         good = mtrig([CTxOut(total - 3 * STEP_FEE, U.scriptPubKey)])
         self.early(c[0], COOLDOWN, lambda seq: mtrig([CTxOut(total - 3 * STEP_FEE, U.scriptPubKey)], inputs=[(x, seq) for x in c]), "merge trigger")
-        self.reject(mtrig([CTxOut(total - MAX_FEE - 1, U.scriptPubKey)]), "merge trigger: output below the group total less max_fee")
+        self.reject(mtrig([CTxOut(total - plan.max_fee - 1, U.scriptPubKey)]), "merge trigger: output below the group total less max_fee")
         self.reject(mtrig([CTxOut(total - 3 * STEP_FEE, plan.unvault_tap(self.new_spk()).scriptPubKey)]),
                     "merge trigger: output carries another destination than the witness")
         self.reject(mtrig([CTxOut(total - 3 * STEP_FEE, U.scriptPubKey)], key=generate_privkey()), "merge trigger: not signed by the hot key")
@@ -634,7 +635,7 @@ class GsrVaultTest(BitcoinTestFramework):
         bad = copy.deepcopy(good)
         bad.wit.vtxinwit[2].scriptWitness.stack[1] = self.new_spk()
         self.reject(bad, "merge trigger: members carry different destinations")
-        bad = mtrig([CTxOut(total - MAX_FEE - 1, U.scriptPubKey)])
+        bad = mtrig([CTxOut(total - plan.max_fee - 1, U.scriptPubKey)])
         self.set_leaf(bad, 0, plan.vault_tap, "trigger", [d, self.leaf_sig(bad, 0, plan.vault_tap.leaves["trigger"].script)])
         self.reject(bad, "merge trigger: anchor runs the single-coin trigger, output below the total less max_fee")
         outs = [CTxOut(1_000, self.wallet_spk)] * 3 + [CTxOut(total - 3 * STEP_FEE - 3_000, U.scriptPubKey)]
@@ -656,19 +657,29 @@ class GsrVaultTest(BitcoinTestFramework):
                                 "merge_recover", {0: 0, 1: 1, 2: 2})
         self.reject(bad, "merge recovery: each member anchors its own output holding one coin")
         self.fake_record(rgood, "merge recovery (keyless)")
+        bad = copy.deepcopy(rgood)
+        for i in range(3):
+            bad.wit.vtxinwit[i].scriptWitness.stack[0] = b"\x00"
+        self.reject(bad, "merge recovery (keyless): a relayer pads m with a zero byte")
 
         def mrec_fee(out, to=cold):
             return self.merge_inputs(plan, self.tx([(x, SEQ) for x in c], [CTxOut(out, to)]), "merge_recover_fee", 0)
-        self.reject(mrec_fee(total - MAX_FEE, self.new_spk()), "merge recovery (watchtower) to another script than the recovery address", reason="OP_EQUALVERIFY")
-        self.reject(mrec_fee(total - MAX_FEE - 1), "merge recovery fee above max_fee")
-        ok = mrec_fee(total - MAX_FEE)
+        self.reject(mrec_fee(total - plan.max_fee, self.new_spk()), "merge recovery (watchtower) to another script than the recovery address", reason="OP_EQUALVERIFY")
+        self.reject(mrec_fee(total - plan.max_fee - 1), "merge recovery fee above max_fee")
+        ok = mrec_fee(total - plan.max_fee)
         self.accept(ok, "merge recovery fee exactly max_fee")
+        bad = copy.deepcopy(ok)
+        for i in range(3):
+            bad.wit.vtxinwit[i].scriptWitness.stack[0] = b"\x00"
+        self.reject(bad, "merge recovery (watchtower): a relayer pads m with a zero byte")
+        bad = self.merge_inputs(plan, self.tx(fins, [CTxOut(total - 3 * STEP_FEE, cold), CTxOut(CHANGE, self.wallet_spk)]), "merge_recover_fee", 0)
+        self.reject(bad, "merge recovery (watchtower): anchor m at the fee input, not a group member", reason="OP_EQUALVERIFY")
         self.fake_record(ok, "merge recovery (watchtower)")
         self.unsigned(ok, 0, "merge recovery (watchtower)")
 
         # Collisions with other contracts' coins.
         victim, = self.fund([(VA, P)])
-        plan2 = MergeVault(bound=MERGE_BOUND, **{**kw, "hot": compute_xonly_pubkey(generate_privkey())[0]})
+        plan2 = MergeVault(bound=MERGE_BOUND, **{**kw, "hot": compute_xonly_pubkey(sha256(b"hot2"))[0]})
         b0, b1 = self.fund([(VA, plan2.vault_tap.scriptPubKey)] * 2)
         weak = WeakMergeVault(bound=MERGE_BOUND, **kw)
         w0, w1 = self.fund([(VA, weak.vault_tap.scriptPubKey)] * 2)
@@ -749,7 +760,7 @@ class GsrVaultTest(BitcoinTestFramework):
         self.test_rate_limited_wallet()
         self.test_merge()
         with open(RESULTS, "w") as f:
-            json.dump({"node": "jmoik/bitcoin gsr @ ad6c16f", "delay": DELAY, "cooldown": COOLDOWN, "max_fee": MAX_FEE,
+            json.dump({"node": "jmoik/bitcoin gsr @ ad6c16f", "delay": DELAY, "cooldown": COOLDOWN, "max_fee": self.max_fee,
                        "measurements": self.measurements, "rejections": self.rejections}, f, indent=1)
         with open(os.path.join(os.path.dirname(RESULTS), "leaves.txt"), "w") as f:
             f.write(listing())

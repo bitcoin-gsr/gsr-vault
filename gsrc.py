@@ -1,9 +1,9 @@
 """Compiles the leaves of vault.gsr: inlines functions, turns OP_TX field names into selectors,
 schedules the pieces with `gsr schedule`, joins them and compresses loops with `gsr compress`.
 
-Scheduling takes seconds to minutes, so every result is kept in vault.lock.json, keyed by the
+Scheduling takes seconds, so every result is kept in vault.lock.json, keyed by the
 program text, and checked without searching when they are used (`gsr schedule --verify`,
-`gsr unroll`). Keys, hashes and scripts are placeholders in there; the finished script gets the
+`gsr unroll`). Keys and hashes are placeholders in there; the finished script gets the
 real bytes, which have the same length, and goes through `gsr check`.
 """
 import json
@@ -231,5 +231,5 @@ leaf = COMPILER.leaf
 
 
 def listing():
-    """Every leaf compiled so far, as `gsr disasm` shows it, with placeholders for keys, hashes and scripts."""
+    """Every leaf compiled so far, as `gsr disasm` shows it, with placeholders for keys and hashes."""
     return "\n".join(f"### {name}\n{gsr('disasm', data=script)}\n" for name, script in COMPILER.leaves.items())

@@ -1,6 +1,7 @@
 # GSR vault
 
-A Bitcoin vault built from Tapleaf 0xC2 (GSR) opcodes, run on regtest against
+A Bitcoin vault built from the opcodes of Tapleaf 0xC2, the Great Script Restoration (GSR,
+BIP 440 and 441), run on regtest against
 jmoik/bitcoin `gsr` @ ad6c16f and measured on the transaction shapes of
 [Wang 2026](https://github.com/Skyler-Cloud/Bitcoin-Vault-Comparison)
 ([summary](https://www.dci.mit.edu/posts/bitcoin-vault-comparison),
@@ -8,13 +9,14 @@ jmoik/bitcoin `gsr` @ ad6c16f and measured on the transaction shapes of
 
 - A template vault, the same construction as Wang's TXHASH vault, reproduces the
   report's numbers to within 14 WU.
-- The full GSR vault costs 0.6% (hot) and 3.6% (cold) more than CCV. It can also pay fees
-  from inside the vault, which CCV cannot.
+- The full GSR vault costs 0.8% less than CCV on the hot path and 2.2% more on the cold
+  path. It can also pay fees from inside the vault, which CCV cannot. With the merge
+  leaves, which CCV has natively, it costs 0.6% and 3.7% more.
 - A merge variant spends up to 16 coins of one vault into one output, which halves the
-  cost of moving 16 coins to one destination. Per extra coin it still costs 35% (trigger)
-  and 33% (recovery) more than CCV's native merge, and 44% and 51% more than OP_VAULT's.
-- All 111 must-reject cases are rejected by the node. No transaction uses more than
-  38.0% of its varops budget.
+  cost of moving 16 coins to one destination. Per extra coin it still costs 27% (trigger)
+  and 33% (recovery) more than CCV's native merge, and 36% and 51% more than OP_VAULT's.
+- All 114 must-reject cases are rejected by the node. No transaction uses more than
+  40.5% of its varops budget.
 - The leaves are written as named steps and scheduled with
   [gsr-tooling](https://github.com/bitcoin-gsr/gsr-tooling); see
   [TOOLING_FEEDBACK.md](TOOLING_FEEDBACK.md) for what that changed.
@@ -27,36 +29,41 @@ vault ──trigger (hot key, names destination d)──► unvault U(d) ──a
   └──recover (any time)──► recovery address ◄────────┘ recover (before d is paid)
 ```
 
-A stolen hot key buys the thief only a public, delayed withdrawal, which anyone can
-redirect to the recovery address. The destination `d` is fixed at trigger, so a
+A stolen hot key buys the thief a public, delayed withdrawal, which anyone can redirect
+to the recovery address, and at most `max_fee` in fees per step (see the threat model). The destination `d` is fixed at trigger, so a
 watchtower can tell a thief's withdrawal from the owner's.
 
 The vault output's tree is `{trigger, {partial, {recover, recover_fee}}}`. The unvault
-output is `U(d) = P2TR(TAPTWEAK(K(d), r_U))` with `K(d) = N + sha256(d)·G`, where `N` is
-the point whose x-coordinate is `sha256("")`, so that nobody knows its discrete
-logarithm, and `r_U` the root of `{withdraw, {recover, {withdraw_fee, recover_fee}}}`.
-So `d` lives in the unvault output's internal key.
+output is `U(d) = P2TR(K(d), r_U)`, the taproot output with internal key
+`K(d) = N + sha256(d)·G` and tree root `r_U`, the root of
+`{withdraw, {recover, {withdraw_fee, recover_fee}}}`. `N` is the point whose x-coordinate
+is `sha256("")`, so that nobody knows its discrete logarithm. So `d` lives in the unvault
+output's internal key, and `r_U` in the vault output's: the triggers read it from there
+instead of pushing 32 bytes. `r_U` is a hash, so nobody knows its discrete logarithm
+either. Half of all hashes are not valid keys; setup lowers `max_fee` by the fewest sats
+that make `r_U` one; the tests' keys need none.
 
 The leaves are in [vault.gsr](vault.gsr). The trigger, without the bodies of its
 functions:
 
 ```text
-leaf trigger(hot:32 unvault_root:32 max_fee cooldown) # 112 B
+leaf trigger(hot:32 max_fee cooldown)                 # 81 B
   in d sig                                            # the witness
   out ok
   signed(sig $hot)
   after($cooldown)                                    # vault output >= 6 blocks old
-  ain aout to = tx in.amount out.amount out.spk       # this input and the output at its index
+  ain aout to r = tx in.amount out.amount out.spk internal_key
+                                                      # this input and the output at its index
   k = datatweak(d)                                    # K(d)
-  u = p2tr(k $unvault_root)                           # scriptPubKey of U(d)
+  u = p2tr(k r)                                       # scriptPubKey of U(d)
   = to u : EQUALVERIFY                                # the paired output is U(d)
   ok = fee_at_most(ain aout $max_fee)                 # in <= out + max_fee
 
 withdraw     (19 B)   # keyless: after 144 blocks, the paired output pays d the whole amount
-withdraw_fee (58 B)   # the same, signed by H, fee up to max_fee from inside
+withdraw_fee (58 B)   # the same, signed by the hot key, fee up to max_fee from inside
 recover      (44 B)   # keyless: the paired output pays the recovery address the whole amount
-recover_fee  (83 B)   # the same, signed by the watchtower key W, fee up to max_fee from inside
-partial      (127 B)  # trigger part of the amount; output i + input_count revaults the rest
+recover_fee  (83 B)   # the same, signed by the watchtower key, fee up to max_fee from inside
+partial      (96 B)   # trigger part of the amount; output i + input_count revaults the rest
 ```
 
 [gsrc.py](gsrc.py) turns this into Script: it inlines the functions, builds the OP_TX
@@ -72,8 +79,8 @@ again when it is used. The resulting instructions are in
   skim. Paying the fee from inside, up to `max_fee`, needs the hot key or the
   watchtower key. Fee inputs and change are always free.
 - **Cooldown.** A vault output must be 6 blocks old before it can be triggered. A
-  revault from a partial trigger therefore cannot be triggered again before the
-  watchtower recovers it.
+  revault from a partial trigger therefore cannot be triggered again for 6 blocks, which
+  gives the watchtower that long to recover it.
 
 ## Results next to Wang 2026
 
@@ -89,8 +96,8 @@ from the report.
 | Presigned | 2,139 | 2,138 | Wang |
 | APOAS | 2,139 | 2,138 | Wang |
 | OP_VAULT (BIP 345) | 2,148 | 2,146 | computed from its reference scripts, not in Wang |
+| **GSR full vault** | **2,168** | **2,225** | −0.8% / +2.2% against CCV |
 | CCV | 2,186 | 2,177 | Wang |
-| **GSR full vault** | **2,199** | **2,256** | +0.6% / +3.6% over CCV |
 | CAT (Purrfect) | 3,011 | 2,888 | Wang |
 
 - **Calibration.** Wang's TXHASH vault is the report's CTV vault with each `OP_CTV` replaced by a
@@ -99,14 +106,15 @@ from the report.
   `OP_SHA256`), once on the hot path and twice on the cold path.
 - **The gap to CCV.** Rebuilding Wang's shapes from the pymatt CCV vault scripts (not in
   this repository) gives the report's totals exactly, split as trigger 1,017, hot 725,
-  cold 716. GSR pays +43 WU at trigger, where it computes the key tweaks CCV does inside
-  the opcode, and +36 WU at
-  recovery, 32 of them from a control block one level deeper. It saves 30 WU on the hot spend.
+  cold 716. GSR pays +12 WU at trigger, where it computes the key tweaks CCV does inside
+  the opcode, and +36 WU at recovery, 32 of them from a control block one level deeper. It
+  saves 30 WU on the hot spend. CCV also merges coins natively; the GSR vault with merge
+  leaves puts the trigger one level deeper, +32 WU, for 2,200 / 2,257 WU.
 - **What the bytes buy.** The partial withdrawal forces a revault (TXHASH cannot), fees
   can come from inside, bounded by `max_fee` (CCV cannot), and the destination is fixed
   at trigger.
 - **Fees from inside.** Paying every fee from the vault and the unvault output (1/1
-  shapes, no fee inputs) costs 1,735 WU hot and 1,760 WU cold. That is a different
+  shapes, no fee inputs) costs 1,704 WU hot and 1,729 WU cold. That is a different
   shape from the table: a template vault could also drop its fee input, but only with a
   fee fixed at setup.
 
@@ -118,7 +126,7 @@ Every transaction with its WU, varops and budget share is in
 Several coins of one vault can be triggered or recovered into a single output. Every
 coin of a vault has the same scriptPubKey, so each merging input sums the amounts of
 all inputs at its own address and requires the merge output to hold that sum, less at
-most `max_fee`. Three leaves do this: `merge_trigger`, `merge_recover` and
+most `max_fee` (the keyless leaf: nothing less). Three leaves do this: `merge_trigger`, `merge_recover` and
 `merge_recover_fee`.
 
 - **Anchor.** The merge output sits at index `m`, and input `m` must be a member of the
@@ -136,25 +144,29 @@ paying its fee from inside, in WU:
 
 | n coins | To d: merged | paired | Recovery: merged | paired |
 |---:|---:|---:|---:|---:|
-| 1 | 1,323 | 1,291 | 690 | 658 |
-| 2 | 1,929 | 2,498 | 1,230 | 1,274 |
-| 4 | 3,011 | 4,912 | 2,246 | 2,506 |
-| 8 | 5,175 | 9,740 | 4,278 | 4,970 |
-| 16 | 9,503 | 19,396 | 8,342 | 9,898 |
+| 1 | 1,292 | 1,260 | 690 | 658 |
+| 2 | 1,867 | 2,436 | 1,230 | 1,274 |
+| 4 | 2,887 | 4,788 | 2,246 | 2,506 |
+| 8 | 4,927 | 9,492 | 4,278 | 4,970 |
+| 16 | 9,007 | 18,900 | 8,342 | 9,898 |
 
 Per extra coin, against CCV and OP_VAULT (theirs computed from the reference scripts,
 outside this repository, since no batch measurements are published):
 
 | WU per extra coin | CCV | OP_VAULT | GSR merge |
 |---|---:|---:|---:|
-| merged trigger | 401 | 375 | 541 |
+| merged trigger | 401 | 375 | 510 |
 | merged recovery, keyless | 304 | 267 | 404 |
+
+The keyless figure is derived from the measured 4/2 recovery (1,828 WU): three merge
+inputs of 404 WU each, the fee input and the outputs.
 
 Each GSR merge input carries the destination tweak and the amount scan in its own
 script, where CCV and OP_VAULT do both inside the opcode. What GSR cannot do without a
-new primitive such as `OP_FORWARDAMOUNT` (a per-transaction amount tally): merge coins
-of different contracts, which cannot recognise each other, or more coins than the
-bound fixed at setup.
+new primitive, such as a per-transaction amount tally: merge coins of different
+contracts, which cannot recognise each other, or more coins than the bound fixed at
+setup, unless the group is alone in the transaction (then the total input amount from
+OP_TX would do).
 
 ## Rate-limited wallet
 
@@ -167,7 +179,8 @@ blocks. What may still be spent in the period lives in the output's internal key
   below zero.
 - **`new_period`** (81 B, hot key): requires the input to be P blocks old, and the paired
   output to be the same wallet with X less what leaves now.
-- **`recover`** (watchtower key): sends everything to the recovery address.
+- **`recover`** (watchtower key): sends the coin, less a fee of at most `max_fee`, to the
+  recovery address.
 
 A new period needs P blocks without any spend, so at most X leaves in any P consecutive
 blocks, per wallet UTXO. Deposits must go to the address with `left = X`: no leaf caps the
@@ -176,7 +189,7 @@ blocks, per wallet UTXO. Deposits must go to the address with `left = X`: no lea
 ## Tests and threat model
 
 [test/feature_gsr_vault.py](test/feature_gsr_vault.py) runs every path on regtest and
-checks 111 must-reject cases against the node: spends one block early (by BIP 68, and by
+checks 114 must-reject cases against the node: spends one block early (by BIP 68, and by
 the leaf's CSV alone), wrong destinations, fees above `max_fee` or without the right key,
 half-spends of every paired leaf (another output, too little in it, a larger second coin),
 chained partial triggers, rate limits exceeded or wrong states claimed, merges that are
@@ -184,39 +197,46 @@ short, unanchored or over the bound, extra witness items. Two negative controls 
 the checks prevent: a trigger paired with output 0 instead of its own index accepts a
 half-spend, and a merge without the anchor accepts the collision above. Every case and the
 node's reject reason is in [results/table.md](results/table.md).
-Of 90 mutants of [vault.gsr](vault.gsr), run by hand (checks dropped, delays and bounds
-off by one, outputs and amounts read from index 0), the suite catches 87. The other three
-drop the input count, the output count or the annex from the fixed template.
+[tools/mutate.py](tools/mutate.py) runs the suite on 100 mutants of [vault.gsr](vault.gsr):
+checks dropped, delays and bounds off by one, outputs and amounts read from index 0. The
+suite catches 97. The other three drop the input count, the output count or the annex
+from the fixed template.
 
 What each party can still do:
 
 - **No key:** take nothing. Anyone can push a vault or unvault output to the recovery
   address, paying the fee themselves.
-- **Hot-key thief:** `max_fee` once per vault UTXO, and once more for each cooldown the
-  watchtower misses. Triggers to the thief's address are recovered within the delay.
+- **Hot-key thief:** can move a vault UTXO only to an unvault output, which the
+  watchtower recovers within the delay. It can make each vault UTXO lose up to `max_fee`
+  to fees at the trigger, again at `withdraw_fee` if the unvault output is not recovered
+  (also by racing the owner's own keyless withdrawal), and again per partial trigger
+  after each cooldown the watchtower misses.
 - **Watchtower-key thief:** at most `max_fee` per UTXO, and only towards the recovery
   address.
-- **Rate-limited wallet:** at most X per P blocks per UTXO.
+- **Rate-limited wallet:** at most X per P blocks leaves each wallet UTXO. The other
+  outputs of a spend are free, so the hot key can put allowance into new wallet outputs
+  (at `left = X`) and spend them later all at once: on average at most X per P blocks
+  leaves the wallet, but not in every window.
+- **Relayer:** can re-witness a keyless recovery of a merge-vault coin with
+  `merge_recover`, `m` set to the coin's own index: same txid, 32 WU heavier.
 
 ## Varops
 
 The varops figures are exact: [tools/varops_meter.cpp](tools/varops_meter.cpp) links the
 node's interpreter and measures each input of the real transactions. The BIP 440 budget
-never binds. A single-coin trigger (three 500k elliptic-curve operations) uses 20–26%
-of its budget, and a 16-coin merge trigger 38.0%. Under a per-input budget of
-(50 + witness bytes) × 10,000, as prototyped on the branch `gsr-perinput-budget` of
-jmoik/bitcoin, every input still fits, the tightest, the wallet spend, at 77.1%.
+never binds. Triggers (three 500k elliptic-curve operations per coin) use 21–29% of
+their budget, and a 16-coin merge trigger 40.5%. Under a per-input budget of
+(50 + witness bytes) × 10,000, an alternative to BIP 440's transaction-wide budget, every
+input still fits, the tightest, the wallet spend, at 77.1%.
 
 ## Reviewed and left as is
 
-- **Designs measured by reviewers, not adopted.** They change the transaction shapes, who
-  must sign, or what is known at setup. The largest: with the unvault root as the vault
-  output's internal key, the full vault costs 2,168 / 2,225 WU, less than CCV on the hot
-  path. Half of all roots are not valid keys, so setup must search for one. All options
-  are in [TOOLING_FEEDBACK.md](TOOLING_FEEDBACK.md).
+- **Designs not adopted**, each with what it saves and costs, are at the end of
+  [TOOLING_FEEDBACK.md](TOOLING_FEEDBACK.md).
 - **Small encodings:** a 4·4 macro tree for the merge loop (2 B, a gap in
-  `gsr compress`), `partial` with its two outputs swapped (1 B), `gsr schedule --beam
-  10000` (at most 1 B per piece).
+  `gsr compress`); output m read in the merge leaves' scan call (2 B each, but hand-written
+  stack moves); `partial` with its two outputs swapped (1 B); `gsr schedule --beam 10000`
+  (at most 1 B per piece).
 - **Data tweak without a tag.** For d = tag‖tag‖N‖root, with tag = sha256("TapTweak"),
   `N + sha256(d)·G` is the taproot output key of (N, root). No leaf compares the two. A
   construction that does should add a tag.
@@ -225,16 +245,26 @@ jmoik/bitcoin, every input still fits, the tightest, the wallet spend, at 77.1%.
 
 ## Running
 
+It needs the node at jmoik/bitcoin ad6c16f (fetched by its full hash: it is on no branch
+any more), the `gsr` tool at bitcoin-gsr/gsr-tooling 9491f6f, Python 3.10 or later, a
+C++20 compiler and Rust.
+
 ```bash
-./run.sh
+git clone https://github.com/bitcoin-gsr/gsr-vault
+mkdir gsr && git -C gsr init -q bitcoin
+git -C gsr/bitcoin fetch --depth 1 https://github.com/jmoik/bitcoin ad6c16ff0214014023ff2a81504048a8850a1c1c
+git -C gsr/bitcoin checkout -q FETCH_HEAD
+cmake -S gsr/bitcoin -B gsr/build/bitcoin -DENABLE_WALLET=OFF -DENABLE_IPC=OFF -DBUILD_TESTS=OFF
+cmake --build gsr/build/bitcoin -j 8
+git clone https://github.com/bitcoin-gsr/gsr-tooling && git -C gsr-tooling checkout -q 9491f6f
+cargo build --release --manifest-path gsr-tooling/Cargo.toml
+GSR_ROOT=$PWD/gsr GSR=$PWD/gsr-tooling/target/release/gsr sh gsr-vault/run.sh
 ```
 
-`run.sh` builds the meter, runs the regtest suite and writes `results/`. It expects a
-jmoik/bitcoin `gsr` @ ad6c16f checkout at `$GSR_ROOT/bitcoin` and its build at
-`$GSR_ROOT/build/bitcoin` (default `GSR_ROOT`: `../gsr-stark-verifier`), and the `gsr`
-binary of gsr-tooling @ 9491f6f at `$GSR` (default
-`../gsr-tooling/target/release/gsr`). The deployment is activated on regtest with
-`-vbparams=tapleaf_0xc2:0:3999999999`.
+`run.sh` builds the meter against the node's static libraries, runs the regtest suite and
+writes `results/`. The deployment is activated on regtest with
+`-vbparams=tapleaf_0xc2:0:3999999999`. `python3 tools/mutate.py` runs the mutants, with
+the same variables set.
 
 ```text
 vault.gsr                    leaves, as named steps
@@ -245,5 +275,6 @@ test/feature_gsr_vault.py    regtest suite: every path, every must-reject case, 
 tools/varops_meter.cpp       exact per-input varops of a transaction
 tools/build_meter.sh         builds the meter against the gsr static libraries
 tools/report.py              results/measurements.json -> results/table.md
+tools/mutate.py              runs the suite on mutants of vault.gsr
 results/leaves.txt           the compiled leaves, one instruction per line
 ```

@@ -76,40 +76,41 @@ main @0
       57  DROP
 
 ### trigger
-; 112 bytes = declarations (0, 0 bytes) + main script (112 bytes)
+; 81 bytes = declarations (0, 0 bytes) + main script (81 bytes)
 main @0
-       0  3315999965184
+       0  3316002062336
        7  TX
-       8  8273
-      11  2ROT
-      12  <32B>
-      45  CHECKSIGVERIFY
-      46  SHA256
-      47  0
-      48  SHA256
-      49  TWEAKADD
-      50  7737577197991387476
-      59  SHA256
-      60  DUP
+       8  2ROT
+       9  <32B>
+      42  CHECKSIGVERIFY
+      43  SHA256
+      44  0
+      45  SHA256
+      46  TWEAKADD
+      47  TUCK
+      48  7737577197991387476
+      57  SHA256
+      58  DUP
+      59  CAT
+      60  2SWAP
       61  CAT
-      62  OVER
-      63  <32B>
-      96  CAT
-      97  CAT
-      98  SHA256
-      99  SWAP
-     100  TWEAKADD
-     101  CAT
-     102  EQUALVERIFY
-     103  100000
-     107  ADD
-     108  LESSTHANOREQUAL
-     109  6
-     110  CHECKSEQUENCEVERIFY
-     111  DROP
+      62  CAT
+      63  SHA256
+      64  SWAP
+      65  TWEAKADD
+      66  6
+      67  CHECKSEQUENCEVERIFY
+      68  DROP
+      69  8273
+      72  SWAP
+      73  CAT
+      74  EQUALVERIFY
+      75  100000
+      79  ADD
+      80  LESSTHANOREQUAL
 
 ### partial
-; 127 bytes = declarations (0, 0 bytes) + main script (127 bytes)
+; 96 bytes = declarations (0, 0 bytes) + main script (96 bytes)
 main @0
        0  <32B>
       33  CHECKSIGVERIFY
@@ -117,72 +118,74 @@ main @0
       35  0
       36  SHA256
       37  TWEAKADD
-      38  7737577197991387476
-      47  SHA256
-      48  DUP
-      49  CAT
-      50  OVER
-      51  <32B>
-      84  CAT
-      85  CAT
-      86  SHA256
-      87  SWAP
-      88  TWEAKADD
-      89  8273
-      92  SWAP
-      93  CAT
-      94  3316000034816
-     101  TX
-     102  2ROT
-     103  ROT
-     104  2SWAP
-     105  EQUALVERIFY
-     106  ADD
-     107  3333213388800
-     114  TX
-     115  ROT
-     116  EQUALVERIFY
-     117  ADD
-     118  100000
-     122  ADD
-     123  LESSTHANOREQUAL
-     124  6
-     125  CHECKSEQUENCEVERIFY
-     126  DROP
+      38  3316002131968
+      45  TX
+      46  TOALTSTACK
+      47  2ROT
+      48  8273
+      51  ROT
+      52  6
+      53  CHECKSEQUENCEVERIFY
+      54  DROP
+      55  7737577197991387476
+      64  SHA256
+      65  DUP
+      66  CAT
+      67  OVER
+      68  FROMALTSTACK
+      69  CAT
+      70  CAT
+      71  SHA256
+      72  SWAP
+      73  TWEAKADD
+      74  CAT
+      75  3
+      76  ROLL
+      77  EQUALVERIFY
+      78  ADD
+      79  3333213388800
+      86  TX
+      87  ROT
+      88  EQUALVERIFY
+      89  ADD
+      90  100000
+      94  ADD
+      95  LESSTHANOREQUAL
 
 ### weak_trigger
-; 113 bytes = declarations (0, 0 bytes) + main script (113 bytes)
+; 82 bytes = declarations (0, 0 bytes) + main script (82 bytes)
 main @0
        0  0
-       1  3316033519616
+       1  3316035616768
        8  TX
-       9  8273
-      12  2ROT
-      13  <32B>
-      46  CHECKSIGVERIFY
-      47  SHA256
-      48  0
-      49  SHA256
-      50  TWEAKADD
-      51  7737577197991387476
-      60  SHA256
-      61  DUP
+       9  2ROT
+      10  <32B>
+      43  CHECKSIGVERIFY
+      44  SHA256
+      45  0
+      46  SHA256
+      47  TWEAKADD
+      48  TUCK
+      49  7737577197991387476
+      58  SHA256
+      59  DUP
+      60  CAT
+      61  2SWAP
       62  CAT
-      63  OVER
-      64  <32B>
-      97  CAT
-      98  CAT
-      99  SHA256
-     100  SWAP
-     101  TWEAKADD
-     102  CAT
-     103  EQUALVERIFY
-     104  100000
-     108  ADD
-     109  LESSTHANOREQUAL
-     110  6
-     111  CHECKSEQUENCEVERIFY
-     112  DROP
+      63  CAT
+      64  SHA256
+      65  SWAP
+      66  TWEAKADD
+      67  6
+      68  CHECKSEQUENCEVERIFY
+      69  DROP
+      70  8273
+      73  SWAP
+      74  CAT
+      75  EQUALVERIFY
+      76  100000
+      80  ADD
+      81  LESSTHANOREQUAL
 
 ### rl_spend
 ; 82 bytes = declarations (0, 0 bytes) + main script (82 bytes)
@@ -256,7 +259,7 @@ main @0
       80  EQUALVERIFY
 
 ### merge_trigger
-; 176 bytes = declarations (3, 29 bytes) + main script (147 bytes)
+; 145 bytes = declarations (3, 29 bytes) + main script (116 bytes)
 macro0 @0 (11 bytes)
        2  DEPTH
        3  2
@@ -287,47 +290,48 @@ main @29
       67  0
       68  SHA256
       69  TWEAKADD
-      70  2DUP
-      71  <32B>
-     104  CAT
-     105  7737577197991387476
-     114  SHA256
-     115  DUP
-     116  CAT
-     117  SWAP
-     118  CAT
-     119  SHA256
-     120  ROT
-     121  TWEAKADD
-     122  6
-     123  CHECKSEQUENCEVERIFY
-     124  DROP
-     125  0x000000100800
-     132  TX
-     133  2OVER
-     134  3333750259712
-     141  TX
-     142  8273
-     145  5
-     146  ROLL
-     147  CAT
-     148  EQUALVERIFY
-     149  100000
-     153  ADD
-     154  TOALTSTACK
-     155  OVER
-     156  EQUALVERIFY
-     157  TOALTSTACK
-     158  0
-     159  ADD
-     160  EQUALVERIFY
-     161  0x000000200c00
-     168  TX
-     169  FROMALTSTACK
-     170  FROMALTSTACK
-     171  call2
-     173  call2
-     175  DROP
+      70  0x000020100800
+      77  TX
+      78  2OVER
+      79  ROT
+      80  2ROT
+      81  6
+      82  CHECKSEQUENCEVERIFY
+      83  DROP
+      84  8273
+      87  7737577197991387476
+      96  SHA256
+      97  DUP
+      98  CAT
+      99  2ROT
+     100  CAT
+     101  CAT
+     102  SHA256
+     103  ROT
+     104  TWEAKADD
+     105  2OVER
+     106  0
+     107  ADD
+     108  EQUALVERIFY
+     109  CAT
+     110  TOALTSTACK
+     111  3333750259712
+     118  TX
+     119  FROMALTSTACK
+     120  EQUALVERIFY
+     121  99996
+     125  ADD
+     126  TOALTSTACK
+     127  OVER
+     128  EQUALVERIFY
+     129  TOALTSTACK
+     130  0x000000200c00
+     137  TX
+     138  FROMALTSTACK
+     139  FROMALTSTACK
+     140  call2
+     142  call2
+     144  DROP
 
 ### merge_recover
 ; 107 bytes = declarations (3, 29 bytes) + main script (78 bytes)
@@ -415,7 +419,7 @@ main @29
       51  SHA256
       52  <32B>
       85  EQUALVERIFY
-      86  100000
+      86  99996
       90  ADD
       91  TOALTSTACK
       92  EQUALVERIFY

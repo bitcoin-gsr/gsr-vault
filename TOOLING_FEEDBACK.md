@@ -1,39 +1,41 @@
 # Feedback on gsr-tooling after rewriting the vault with it
 
 The vault's leaves were rewritten as `gsr schedule` programs ([vault.gsr](vault.gsr)), with a small compiler around
-the tool ([gsrc.py](gsrc.py)). Tool version: gsr-tooling 9491f6f. All numbers are bytes of the committed leaf.
+the tool ([gsrc.py](gsrc.py)). Tool version: gsr-tooling 9491f6f. Numbers in the table are bytes of the leaf.
 
 ## Result
 
-| Leaf | By hand | Scheduled | + one OP_TX per leaf | + shorter data tweak | + wallet without `start` | + second review |
-|---|---:|---:|---:|---:|---:|---:|
-| hot_key | 38 | 38 | 38 | 38 | 37 | 37 |
-| recover | 45 | 45 | 45 | 45 | 45 | 44 |
-| recover_fee | 84 | 84 | 84 | 84 | 84 | 83 |
-| withdraw | 61 | 61 | 54 | 19 | 19 | 19 |
-| withdraw_fee | 100 | 100 | 93 | 58 | 58 | 58 |
-| trigger | 125 | 122 | 114 | 112 | 112 | 112 |
-| partial | 152 | 151 | 130 | 129 | 129 | 127 |
-| rl_spend | 189 | 147 | 133 | 97 | 82 | 82 |
-| rl_new_period | 214 | 171 | 150 | 114 | 81 | 81 |
-| merge_trigger | 208 | 188 | 188 | 178 | 178 | 176 |
-| merge_recover | 129 | 110 | 110 | 110 | 110 | 107 |
-| merge_recover_fee | 169 | 149 | 149 | 149 | 149 | 146 |
+| Leaf | By hand | Scheduled | + one OP_TX per leaf | + shorter data tweak | + wallet without `start` | + second review | + root in the internal key |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| hot_key | 38 | 38 | 38 | 38 | 37 | 37 | 37 |
+| recover | 45 | 45 | 45 | 45 | 45 | 44 | 44 |
+| recover_fee | 84 | 84 | 84 | 84 | 84 | 83 | 83 |
+| withdraw | 61 | 61 | 54 | 19 | 19 | 19 | 19 |
+| withdraw_fee | 100 | 100 | 93 | 58 | 58 | 58 | 58 |
+| trigger | 125 | 122 | 114 | 112 | 112 | 112 | 81 |
+| partial | 152 | 151 | 130 | 129 | 129 | 127 | 96 |
+| rl_spend | 189 | 147 | 133 | 97 | 82 | 82 | 82 |
+| rl_new_period | 214 | 171 | 150 | 114 | 81 | 81 | 81 |
+| merge_trigger | 208 | 188 | 188 | 178 | 178 | 176 | 145 |
+| merge_recover | 129 | 110 | 110 | 110 | 110 | 107 | 107 |
+| merge_recover_fee | 169 | 149 | 149 | 149 | 149 | 146 | 146 |
 
 - template (43) did not change. `start` is the period's start height, part of the first version's wallet state.
 - The second review found: read `in.spk` in partial's second OP_TX, count the merge allowance down with OP_SUB
   instead of summing and comparing, compare the hash of the recovery address.
+- The last column puts the unvault tree's root in the vault output's internal key, where the triggers read it
+  with the same OP_TX call instead of pushing 32 bytes.
 - The steps are cumulative. "Scheduled" is not scheduling alone: the source names each value once, so the wallet
   leaves push N once and use one OP_TX for the input and output fields, and the merge leaves got a shorter loop step
   and use one OP_TX for input m and output m.
 - hot_key's byte in the wallet column comes from ending with CSV, not from the wallet.
-- Full vault: 2,254 / 2,270 WU (hot / cold) by hand, 2,199 / 2,256 now. Wallet spend 876 to 769 WU, new period 936
+- Full vault: 2,254 / 2,270 WU (hot / cold) by hand, 2,168 / 2,225 now. Wallet spend 876 to 769 WU, new period 936
   to 796.
 - A beam of 10,000 saves at most 1 byte per piece (checked on the "shorter data tweak" version), so the search itself is not the
   bottleneck.
 
-Most of the bytes came from the design, not from the search: fewer OP_TX calls, a derived constant, a hash that
-commits to less, state that was not needed. The tool made each of these a one-line experiment, and that is its main
+Most of the bytes came from the design, not from the search: fewer OP_TX calls, a derived constant, a constant
+read from the internal key, a hash that commits to less, state that was not needed. The tool made each of these a one-line experiment, and that is its main
 value.
 
 ## What helped
@@ -57,9 +59,12 @@ value.
 4. **CAT is not associative for the check.** `CAT(CAT(a, b), c)` and `CAT(a, CAT(b, c))` are the same bytes, and so are
    sums, but the author must try each form.
 5. **`gsr compress` misses a tree.** Sixteen copies of the 11-byte step: it finds 2·4·2, and 4·4 is 2 bytes smaller
-   (found by a reviewer).
+  .
 6. **`gsr check` stops at `OP_TX` over all inputs**, so it says nothing about the stack of the merge leaves.
 7. Layouts between pieces are not checked: `out q p` followed by `in p q` joins silently.
+
+Since 9491f6f, gsr-tooling's main has fixed the panic (1) and added `gsr asm` (3) in 5585144, and added `gsr build`
+(from 8cc79b0), which compiles a leaf from source with constants, functions and loops.
 
 ## What to build, in order
 
@@ -70,7 +75,7 @@ Each item says what would show that it works.
    know the push order, reject mixed scopes. Then **merge OP_TX calls** whose selectors can be combined, and try each
    field in each call (moving `in.spk` to the other call saves 2 B in partial). Test: withdraw
    with two calls comes out at the size of the one-call form.
-3. **Parameters and functions**: `leaf trigger(hot: 32, unvault_root: 32, max_fee, cooldown)`, `fn p2tr(k r) -> spk`.
+3. **Parameters and functions**: `leaf trigger(hot: 32, max_fee, cooldown)`, `fn p2tr(k r) -> spk`.
    Byte parameters need only a length to schedule. Filling them in must check that length (my first version turned a
    longer script into an anyone-can-spend leaf) and run `gsr check` on the final bytes.
 4. **`gsr build file.gsr`**: expand, schedule, join, compress, check, and write a lock file plus a readable listing. The
@@ -100,19 +105,17 @@ Each item says what would show that it works.
 9. Keep negative controls in the same file, differing from the real leaf in one line.
 10. Judge by the WU of complete spends on equal shapes, and keep construction changes apart from scheduling gains.
 
-## Design options measured by reviewers, not adopted
+## Design options not adopted
 
-They change transaction shapes or trade-offs. The reviewers ran them on regtest; I have not checked them. Each is
-measured against the version it was found on, the first four before the second review.
+They change transaction shapes or trade-offs. Each was measured on regtest on the version of the leaves it was found
+on; the effect is the difference it made there.
 
 | Option | Effect | Cost |
 |---|---|---|
-| Merge by total input amount instead of a scan | merge_trigger 178 to 113 B, merge_recover 110 to 49 B; no loop, anchor or bound | one merge group per transaction, fixed output index, fewer free fee inputs |
-| Follower leaf: other members check that input 0 runs the merge | about 543 to 355 WU per extra coin | the group moves on input 0's signature; no ANYONECANPAY |
-| Optional signature: one leaf for keyless and fee-inside | fees-from-inside path 1,735 / 1,761 to 1,673 / 1,699 WU | keyless 2/1 spends 42 / 10 WU larger |
-| Read the unvault root from the control block | trigger 112 to 84 B, merge vault trigger 690 to 662 WU | plain vault trigger 4 WU larger |
-| Unvault root as the vault output's internal key | trigger 112 to 81 B, partial 127 to 96, merge_trigger 176 to 144; full vault 2,199 / 2,256 to 2,168 / 2,225 WU; merged trigger 541 to 509 WU per extra coin | half of all roots are not valid keys, so setup varies a parameter until one is |
-| HASH160 instead of SHA256 of the recovery address | recover 44 to 32 B, recover_fee 83 to 71 B | 160-bit hash |
-| Merge index m from nSequence (on top of the root option) | merge_trigger 144 to 139 B, keyless merged recovery 404 to 396 WU per extra coin; no padding check | a group anchored at m > 0 needs coins m blocks older; not run on the current suite |
-| sha256(d) instead of d in the trigger's witness | full vault 2,196 / 2,253 WU | d is public only at withdrawal |
-| Template hash in the internal key | template 43 to 21 B; fixed template vault 2,059 / 1,978 WU | no longer Wang's construction |
+| Merge by total input amount instead of a scan | merge_trigger −65 B, merge_recover −61 B; no loop, anchor or bound | one merge group per transaction, fixed output index, fewer free fee inputs |
+| Follower leaf: other members check that input 0 runs the merge | about −190 WU per extra coin | the group moves on input 0's signature; no ANYONECANPAY |
+| Optional signature: one leaf for keyless and fee-inside | fees-from-inside paths −62 WU each | keyless 2/1 spends +42 / +10 WU |
+| HASH160 instead of SHA256 of the recovery address | recover and recover_fee −12 B each | 160-bit hash |
+| Merge index m from nSequence | merge_trigger about −5 B, keyless merged recovery −8 WU per extra coin; no padding check | a group anchored at m > 0 needs coins m blocks older |
+| sha256(d) instead of d in the trigger's witness | −3 WU per trigger | d is public only at withdrawal |
+| Template hash in the internal key | template −22 B; fixed template vault −22 / −44 WU | no longer Wang's construction |

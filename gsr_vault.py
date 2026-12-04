@@ -34,8 +34,8 @@ def sha256(b):
     return hashlib.sha256(b).digest()
 
 
-# N: the internal key of every vault output and the fixed key of the data tweak. The x-coordinate
-# is a hash, so nobody knows its discrete logarithm.
+# N: the fixed key of the data tweak, and the internal key of the template vault's outputs. The
+# x-coordinate is a hash, so nobody knows its discrete logarithm.
 NUMS = sha256(b"")
 
 
@@ -98,19 +98,28 @@ class FixedTemplateVault:
 
 
 class GsrVault:
+    """The vault output's internal key is the unvault tree's root, which the triggers read. A root is a
+    valid key half of the time, so max_fee is lowered by the fewest sats that make it one."""
+
     def __init__(self, *, hot, watch, cold_spk, delay, max_fee, cooldown):
         check_blocks(delay, cooldown)
         self.cooldown = cooldown
-        recover = leaf("recover", cold_hash=sha256(cold_spk))
-        recover_fee = leaf("recover_fee", cold_hash=sha256(cold_spk), watch=watch, max_fee=max_fee)
-        # The unvault tree is fixed; d lives in its internal key.
-        self.unvault_tree = tree(withdraw=leaf("withdraw", delay=delay), recover=recover,
-                                 withdraw_fee=leaf("withdraw_fee", delay=delay, hot=hot, max_fee=max_fee), recover_fee=recover_fee)
-        self.trigger_args = dict(hot=hot, unvault_root=taproot_construct(NUMS, self.unvault_tree).merkle_root,
-                                 max_fee=max_fee, cooldown=cooldown)
+        while True:
+            recover = leaf("recover", cold_hash=sha256(cold_spk))
+            recover_fee = leaf("recover_fee", cold_hash=sha256(cold_spk), watch=watch, max_fee=max_fee)
+            # The unvault tree is fixed; d lives in its internal key.
+            self.unvault_tree = tree(withdraw=leaf("withdraw", delay=delay), recover=recover,
+                                     withdraw_fee=leaf("withdraw_fee", delay=delay, hot=hot, max_fee=max_fee), recover_fee=recover_fee)
+            self.unvault_root = taproot_construct(NUMS, self.unvault_tree).merkle_root
+            if tweak_add_pubkey(self.unvault_root, bytes(32)):
+                break
+            assert max_fee > 0, "no max_fee from the one given down to 0 makes the root a valid key"
+            max_fee -= 1
+        self.max_fee = max_fee
+        self.trigger_args = dict(hot=hot, max_fee=max_fee, cooldown=cooldown)
         self.vault_tree = tree(trigger=leaf("trigger", **self.trigger_args), partial=leaf("partial", **self.trigger_args),
                                recover=recover, recover_fee=recover_fee)
-        self.vault_tap = taproot_construct(NUMS, self.vault_tree)
+        self.vault_tap = taproot_construct(self.unvault_root, self.vault_tree)
 
     def unvault_tap(self, d):
         return taproot_construct(datatweak(d), self.unvault_tree)
@@ -122,9 +131,9 @@ class MergeVault(GsrVault):
     def __init__(self, *, bound, **kw):
         super().__init__(**kw)
         cold = dict(cold_hash=sha256(kw["cold_spk"]), bound=bound)
-        self.vault_tap = taproot_construct(NUMS, [self.vault_tree, tree(
+        self.vault_tap = taproot_construct(self.unvault_root, [self.vault_tree, tree(
             merge_trigger=leaf("merge_trigger", **self.trigger_args, bound=bound), merge_recover=leaf("merge_recover", **cold),
-            merge_recover_fee=leaf("merge_recover_fee", **cold, watch=kw["watch"], max_fee=kw["max_fee"]))])
+            merge_recover_fee=leaf("merge_recover_fee", **cold, watch=kw["watch"], max_fee=self.max_fee))])
 
 
 class RateLimitedWallet:
@@ -147,7 +156,7 @@ class WeakPairingVault(GsrVault):
 
     def __init__(self, **kw):
         super().__init__(**kw)
-        self.vault_tap = taproot_construct(NUMS, tree(trigger=leaf("weak_trigger", **self.trigger_args)))
+        self.vault_tap = taproot_construct(self.unvault_root, tree(trigger=leaf("weak_trigger", **self.trigger_args)))
 
 
 class WeakMergeVault(GsrVault):
@@ -155,4 +164,4 @@ class WeakMergeVault(GsrVault):
 
     def __init__(self, *, bound, **kw):
         super().__init__(**kw)
-        self.vault_tap = taproot_construct(NUMS, tree(merge_recover=leaf("weak_merge_recover", cold_hash=sha256(kw["cold_spk"]), bound=bound)))
+        self.vault_tap = taproot_construct(self.unvault_root, tree(merge_recover=leaf("weak_merge_recover", cold_hash=sha256(kw["cold_spk"]), bound=bound)))

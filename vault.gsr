@@ -9,7 +9,8 @@
 #   r = a b : INSTRUCTIONS               takes a and b from the stack and leaves r; `= a b :` leaves nothing
 #   r s = tx FIELD FIELD                 one OP_TX call; r and s get the fields in the order listed here
 #   r = NAME(a $c)                       a function call; a constant passed for a value is pushed
-#   asm ...                              literal instructions, for what cannot be scheduled
+#   asm ...                              literal instructions, for what cannot be scheduled; `asm tx FIELDS ; ...`
+#                                        starts with an OP_TX call
 #   repeat N ... end                     N copies, stored as macros by `gsr compress`
 #
 # Lines name values; they do not say in which order the script computes them. The scheduler picks an
@@ -27,7 +28,7 @@ fn datatweak(d) -> k
   t = d : SHA256
   k = t n : TWEAKADD
 
-# BIP 341 output key scriptPubKey of internal key k and tree root r.
+# The BIP 341 scriptPubKey of internal key k and tree root r.
 fn p2tr(k r) -> spk
   prefix = : 'TapTweak' SHA256 DUP CAT
   data = k r : CAT
@@ -101,28 +102,28 @@ leaf withdraw_fee(delay hot:32 max_fee)
   = k key : EQUALVERIFY
   ok = fee_at_most(ain aout $max_fee)
 
-# The paired output is the unvault output for d.
-leaf trigger(hot:32 unvault_root:32 max_fee cooldown)
+# The paired output is the unvault output for d. Its tree root r is this output's internal key.
+leaf trigger(hot:32 max_fee cooldown)
   in d sig
   out ok
   signed(sig $hot)
   after($cooldown)
-  ain aout to = tx in.amount out.amount out.spk
+  ain aout to r = tx in.amount out.amount out.spk internal_key
   k = datatweak(d)
-  u = p2tr(k $unvault_root)
+  u = p2tr(k r)
   = to u : EQUALVERIFY
   ok = fee_at_most(ain aout $max_fee)
 
 # Output i unvaults, output i + input_count revaults to this scriptPubKey. Index i + n is unique
 # to input i, so no two inputs can claim one revault output.
-leaf partial(hot:32 unvault_root:32 max_fee cooldown)
+leaf partial(hot:32 max_fee cooldown)
   in d sig
   out ok
   signed(sig $hot)
   after($cooldown)
-  n_in ain aout to i = tx n_in in.amount out.amount out.spk index
+  n_in ain aout to i r = tx n_in in.amount out.amount out.spk index internal_key
   k = datatweak(d)
-  u = p2tr(k $unvault_root)
+  u = p2tr(k r)
   = to u : EQUALVERIFY
   j = n_in i : ADD
   my_spk revault revault_spk = tx in.spk out[j].amount out[j].spk
@@ -138,22 +139,22 @@ fn minimal(m)
   same = m : 0 ADD
   = m same : EQUALVERIFY
 
-# Output m holds `merged` and pays `to`; input m has this scriptPubKey (the anchor).
-fn anchored(m) -> my_spk merged to
+# Output m holds `merged` and pays `to`; input m has this input's scriptPubKey (the anchor).
+fn anchored(m my_spk) -> merged to
   minimal(m)
-  my_spk = tx in.spk
   anchor merged to = tx in[m].spk out[m].amount out[m].spk
   = anchor my_spk : EQUALVERIFY
 
-leaf merge_trigger(hot:32 unvault_root:32 max_fee cooldown bound)
+leaf merge_trigger(hot:32 max_fee cooldown bound)
   asm DEPTH 3 EQUALVERIFY          # exactly three witness items: a relayer could add pairs, read as input records
   in m d sig
   out | cap my_spk
   signed(sig $hot)
   after($cooldown)
+  my_spk r = tx in.spk internal_key
   k = datatweak(d)
-  u = p2tr(k $unvault_root)
-  my_spk merged to = anchored(m)
+  u = p2tr(k r)
+  merged to = anchored(m my_spk)
   = to u : EQUALVERIFY
   cap = merged : $max_fee ADD
   use pay_inputs($bound)
@@ -162,7 +163,8 @@ leaf merge_recover(cold_hash:32 bound)
   asm DEPTH 1 EQUALVERIFY
   in m
   out | cap my_spk
-  my_spk cap to = anchored(m)
+  my_spk = tx in.spk
+  cap to = anchored(m my_spk)
   = to : SHA256 $cold_hash EQUALVERIFY
   use pay_inputs($bound)
 
@@ -171,7 +173,8 @@ leaf merge_recover_fee(cold_hash:32 watch:32 max_fee bound)
   in m sig
   out | cap my_spk
   signed(sig $watch)
-  my_spk merged to = anchored(m)
+  my_spk = tx in.spk
+  merged to = anchored(m my_spk)
   = to : SHA256 $cold_hash EQUALVERIFY
   cap = merged : $max_fee ADD
   use pay_inputs($bound)
@@ -226,15 +229,15 @@ leaf rl_new_period(hot:32 limit period)
 # --- negative controls (tests only) -------------------------------------------------------
 
 # trigger pairing with output 0 instead of the current index
-leaf weak_trigger(hot:32 unvault_root:32 max_fee cooldown)
+leaf weak_trigger(hot:32 max_fee cooldown)
   in d sig
   out ok
   signed(sig $hot)
   after($cooldown)
   zero = : 0                                    # an index is a value
-  ain aout to = tx in.amount out[zero].amount out[zero].spk
+  ain aout to r = tx in.amount out[zero].amount out[zero].spk internal_key
   k = datatweak(d)
-  u = p2tr(k $unvault_root)
+  u = p2tr(k r)
   = to u : EQUALVERIFY
   ok = fee_at_most(ain aout $max_fee)
 
