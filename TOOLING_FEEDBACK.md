@@ -41,7 +41,8 @@ value.
 ## What helped
 
 - Naming values. Duplicated work (a second push of N, a second hash of `start`) becomes visible and is shared.
-- `--verify`. It allows results to be kept in a lock file and rechecked in 0.5 s for all leaves.
+- `--verify`. It allows results to be kept in a lock file and rechecked in 0.5 s for all leaves. (The lock file
+  itself is not locked: two compilations at once can drop each other's new entries, which are then computed again.)
 - Comparing layouts of the merge loop's step: of eight, four hit the panic below and four scheduled; the best is
   6 bytes against 8 by hand.
 - `gsr compress` found a better macro tree for the loop: 33 bytes, against 39 for the hand-written doubling tree with
@@ -58,8 +59,7 @@ value.
    `8273` is 0x5120), and no command turns such text back into hex.
 4. **CAT is not associative for the check.** `CAT(CAT(a, b), c)` and `CAT(a, CAT(b, c))` are the same bytes, and so are
    sums, but the author must try each form.
-5. **`gsr compress` misses a tree.** Sixteen copies of the 11-byte step: it finds 2·4·2, and 4·4 is 2 bytes smaller
-  .
+5. **`gsr compress` misses a tree.** Sixteen copies of the 11-byte step: it finds 2·4·2, and 4·4 is 2 bytes smaller.
 6. **`gsr check` stops at `OP_TX` over all inputs**, so it says nothing about the stack of the merge leaves.
 7. Layouts between pieces are not checked: `out q p` followed by `in p q` joins silently.
 
@@ -119,3 +119,7 @@ on; the effect is the difference it made there.
 | Merge index m from nSequence | merge_trigger about −5 B, keyless merged recovery −8 WU per extra coin; no padding check | a group anchored at m > 0 needs coins m blocks older |
 | sha256(d) instead of d in the trigger's witness | −3 WU per trigger | d is public only at withdrawal |
 | Template hash in the internal key | template −22 B; fixed template vault −22 / −44 WU | no longer Wang's construction |
+
+Smaller encodings not taken: a 4·4 macro tree for the merge loop (2 B; bug 5 above); output m read in the OP_TX call
+that starts the scan (2 B per merge leaf, but the stack moves are then hand-written); `partial` with its two outputs
+swapped (1 B).
